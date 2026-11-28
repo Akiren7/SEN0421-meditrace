@@ -157,7 +157,7 @@ class AlarmService:
                         stored.patient_id,
                         stored.device_id,
                         f"RCM-002b rate-of-change limit exceeded for {e.vital.value}; reading {stored.id}",
-                        e.timestamp,
+                        now,  # server clock, like the ingestion hazard events
                     )
                     for e in artefacts
                 ]

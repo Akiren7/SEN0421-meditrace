@@ -28,11 +28,15 @@ def list_hazards(
     user: HazardReader,
     limit: Annotated[int, Query(ge=1, le=MAX_HAZARDS)] = 100,
 ) -> list[HazardEventOut]:
-    """Hazard events, newest first (time, patient, event type, RISK ID)."""
+    """Hazard events, newest first (time, patient, event type, RISK ID).
+
+    "Newest" is the insertion order (ID): all writers stamp events with the
+    server clock, and the ID never depends on a device clock.
+    """
     state = request.app.state
     with open_repository(state.database, state.cipher, state.settings.index_key) as repo:
-        events = repo.list_hazard_events()
-    newest = sorted(events, key=lambda e: (e.timestamp, e.id), reverse=True)[:limit]
+        events = repo.list_hazard_events()  # insertion order
+    newest = list(reversed(events))[:limit]
     audit(request, user, "hazards.list", "hazards", detail=f"{len(newest)} events")
     return [
         HazardEventOut(

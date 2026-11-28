@@ -210,7 +210,7 @@ def test_artefact_gives_low_alarm_and_hazard_event(env):
     assert (low.kind, low.priority, low.risk_id) == (AlarmKind.ARTEFACT_SUSPECTED, Priority.LOW, "RISK-002")
     [event] = hazards(app, "ARTEFACT_SUSPECTED")
     assert (event.patient_id, event.device_id, event.risk_id) == ("P1", "D1", "RISK-002")
-    assert event.timestamp == at(1)
+    assert event.timestamp == T0  # server arrival time (clock), not the device timestamp
 
 
 def test_hazard_details_never_contain_vital_values(env):
