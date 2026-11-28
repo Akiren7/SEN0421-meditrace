@@ -1,6 +1,6 @@
 # Report 3 notes — Mert Eser (Frontend & Test Lead)
 
-Branch `feature/PLN-12-dashboard-live`, PR #<fill in> (reviewer: Barış Bağbekleyen). Issues PLN-12 (#19) and
+Branch `feature/PLN-12-dashboard-live`, PR #25 (reviewer: Barış Bağbekleyen). Issues PLN-12 (#19) and
 PLN-15 (#22). Built on `main` after PR #15 (Bahadır's auth/audit); moved onto `main` 442590b after Ege's PR #24 (alarm service) was merged — no conflicts, all tests re-run.
 
 ## Work done
@@ -9,6 +9,7 @@ PLN-15 (#22). Built on `main` after PR #15 (Bahadır's auth/audit); moved onto `
 - **Tests:** Vitest 32 → **55**, all passing; frontend coverage 87 % lines. New tagged tests (all `(partial)`, A8.3): TC-004 ×1, TC-006 ×2, TC-007 ×2 new (6 in total), TC-008 ×2 (3 runs), TC-022 ×1 new (3 in total), TC-025 ×1; plus untagged tests for 401 → login, WebSocket 4401, reconnect with back-off, connection-lost banner (fake timers), API client and WebSocket client units. Existing UI-only tags renamed to `(partial)`. Mutation check: wrong ack URL → 4 tests failed; ESCALATED mark removed → 1 failed; connection-lost delay 15 s instead of 5 s → 1 failed (all restored).
 - **PLN-15 — CI:** `tests` job installs only `requirements.txt` (inline pytest-cov pin removed), **coverage gates**: backend total ≥ 60 % and integrity level 3 (`alarm/*`, `ingestion/*`) ≥ 80 % (combined + pure branch check); new job **`backend-postgres`** (PostgreSQL 16 service, `TEST_DATABASE_URL`, full suite, JUnit artifact); `frontend` job with `@vitest/coverage-v8` 5.1.0 (gate lines ≥ 60 %, summary artifact). Checked locally on `main` 442590b (with Ege's alarm code): gates pass (99.1 % total, level-3 branch 146/146 = 100 %); full suite on a local PostgreSQL 16.15 → 364 passed.
 - **End-to-end check** (test plan §8.2) on the **real backend** after Ege's PR #24: login → ward → HIGH alarm pushed over the WebSocket (shown ≈ 1.5 s after the server timestamp) → ESCALATED mark after 60 s → 2-click acknowledgement from the banner (108 ms) → patient detail (781 ms, dev) → Doctor thresholds (D-01 values from the server) → Auditor audit/hazard log → backend stopped → connection-lost banner after 5.3 s. Before PR #24 the same run was done 3 times with a throw-away contract stub. Screenshots in `docs/test/screens/` (7, live mode, real backend).
+- **Check on my own machine before the push (28.11, Windows 11):** the patch applied cleanly on a fresh `main` 442590b; `npm ci`, Vitest 55/55 passed and `npm run build` succeeded locally; `origin/main` had no new commits before the push, so no merge was needed. Pushed as 16 commits, PR #25 opened with Barış as reviewer; CI (`tests`, `backend-postgres`, `frontend`) runs on the PR.
 - **Test plan v1.1** (`docs/test/test-plan.md`): `(partial)` rule, coverage gates, PostgreSQL job, contract level, TC-001…TC-025 status, end-to-end record, R4 plan; `docs/test/ui-wireframes.md` and `frontend/README.md` updated.
 
 ## Problems encountered and how they were handled
