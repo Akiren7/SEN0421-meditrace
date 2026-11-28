@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.alarm.service import install_alarm_service
 from app.config import Settings
 from app.db import Database
 from app.ingestion.router import AlarmSink, router as ingestion_router
@@ -70,6 +71,7 @@ def create_app(settings: Settings | None = None, alarm_sink: AlarmSink | None = 
         return {"status": "ok"}
 
     app.include_router(ingestion_router)
+    install_alarm_service(app, sink_override=alarm_sink)  # ARC-003 wiring, A6.5 (PLN-09)
     return app
 
 
