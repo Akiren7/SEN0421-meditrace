@@ -1,9 +1,15 @@
 """MediTrace Device Simulator v1 (ARC-001, REQ-001).
 
-Pairs N simulated bedside devices with N simulated patients and then sends one
-reading per patient per second to the backend::
+Logs in once as an Admin (pairing is Admin-only, REQ-009), pairs N simulated
+bedside devices with N simulated patients and then sends one reading per
+patient per second to the backend. Readings are sent **without** a user token:
+``POST /readings`` is the device endpoint on the trusted ward network (D-05)::
 
     python simulator/simulator.py --url http://localhost:8000 --patients 5 --scenario normal
+
+Credentials: ``--username`` / ``--password`` or the environment variables
+``SIM_USERNAME`` / ``SIM_PASSWORD``; defaults are the demo Admin ``admin`` and
+``DEMO_PASSWORD``.
 
 Scenarios (derived from the risk register):
 
@@ -26,6 +32,7 @@ synthetic: never use real patient data.
 from __future__ import annotations
 
 import argparse
+import os
 import random
 import sys
 import time
@@ -248,8 +255,21 @@ def _outcome(response: httpx.Response) -> str:
     return f"http_{response.status_code}"
 
 
-def pair_all(client: httpx.Client, states: list[PatientState], log: Callable[[str], None]) -> None:
-    """Pair every device that should be paired (POST /devices/pair)."""
+def login(client: httpx.Client, username: str, password: str) -> dict[str, str]:
+    """Log in once (POST /auth/login) and return the bearer header for pairing."""
+    response = client.post("/auth/login", json={"username": username, "password": password})
+    if response.status_code != 200:
+        raise RuntimeError(f"login as {username} failed: HTTP {response.status_code} {response.text}")
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def pair_all(
+    client: httpx.Client,
+    states: list[PatientState],
+    log: Callable[[str], None],
+    headers: dict[str, str] | None = None,
+) -> None:
+    """Pair every device that should be paired (POST /devices/pair, Admin token)."""
     for state in states:
         if not state.paired:
             log(f"{state.device_id}: intentionally NOT paired (scenario unpaired)")
@@ -261,6 +281,7 @@ def pair_all(client: httpx.Client, states: list[PatientState], log: Callable[[st
                 "patient_id": state.patient_id,
                 "patient_name": state.patient_name,
             },
+            headers=headers,
         )
         if response.status_code not in (200, 201):
             raise RuntimeError(
@@ -279,9 +300,13 @@ def run(
     clock: Callable[[], float] = time.monotonic,
     log: Callable[[str], None] = print,
     verbose: bool = False,
+    credentials: tuple[str, str] | None = None,
 ) -> RunSummary:
-    """Pair the devices, then send one reading per patient per second.
+    """Log in (if ``credentials`` are given), pair the devices, then send one reading
+    per patient per second.
 
+    ``credentials`` = ``(username, password)`` of an Admin; the token is used only for
+    pairing, readings are posted without a token (device endpoint, D-05).
     ``duration`` is the number of seconds to simulate (``None`` = until Ctrl+C).
     Ticks are scheduled on a monotonic clock so that the rate stays 1 Hz even
     when a request takes a few milliseconds. Network errors are counted and the
@@ -292,7 +317,8 @@ def run(
     summary = RunSummary()
     t = 0
     try:
-        pair_all(client, states, log)
+        headers = login(client, *credentials) if credentials else None
+        pair_all(client, states, log, headers)
         t0 = clock()
         while duration is None or t < duration:
             delay = t0 + t - clock()
@@ -333,7 +359,28 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="seconds before the first device stops sending (scenario disconnect)",
     )
     parser.add_argument("--verbose", action="store_true", help="print every reading")
+    parser.add_argument(
+        "--username", default=None, help="Admin user for pairing (env SIM_USERNAME, default: admin)"
+    )
+    parser.add_argument(
+        "--password",
+        default=None,
+        help="password of that user (env SIM_PASSWORD, default: env DEMO_PASSWORD)",
+    )
     return parser.parse_args(argv)
+
+
+def resolve_credentials(
+    args: argparse.Namespace, environ: dict[str, str] | None = None
+) -> tuple[str, str] | None:
+    """``--username/--password``, else ``SIM_USERNAME/SIM_PASSWORD``, else demo Admin.
+
+    Returns ``None`` when no password is available.
+    """
+    env = os.environ if environ is None else environ
+    username = args.username or env.get("SIM_USERNAME") or "admin"
+    password = args.password or env.get("SIM_PASSWORD") or env.get("DEMO_PASSWORD")
+    return (username, password) if password else None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -347,6 +394,14 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    credentials = resolve_credentials(args)
+    if credentials is None:
+        print(
+            "error: pairing needs an Admin login: use --password or set SIM_PASSWORD "
+            "(or DEMO_PASSWORD for the demo user admin)",
+            file=sys.stderr,
+        )
+        return 2
     print(
         f"MediTrace simulator: {args.patients} patient(s), "
         f"scenario={args.scenario}, url={args.url}"
@@ -354,7 +409,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with httpx.Client(base_url=args.url, timeout=5.0) as client:
             summary = run(
-                client, states, args.scenario, duration=args.duration, verbose=args.verbose
+                client,
+                states,
+                args.scenario,
+                duration=args.duration,
+                verbose=args.verbose,
+                credentials=credentials,
             )
     except (httpx.HTTPError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)

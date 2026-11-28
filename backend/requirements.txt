@@ -12,8 +12,11 @@ sqlalchemy==2.1.8
 psycopg[binary]==3.3.9
 cryptography==50.0.2
 argon2-cffi==25.1.0
+PyJWT==2.15.1
+websockets==17.4
 
 # Test / tooling (also used by simulator/simulator.py: httpx)
 pytest==9.2.0
 httpx==0.28.1
 httpx2==2.16.0
+pytest-cov==7.1.0
