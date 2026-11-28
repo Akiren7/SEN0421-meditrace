@@ -131,12 +131,14 @@ class VitalThresholds:
 
 
 def _default_hr() -> VitalThresholds:
-    return VitalThresholds(non_critical=Limit(low=50, high=120), critical=Limit(low=40, high=150))
+    # D-01 (Sprint 3): critical low 41, so HR <= 40 alarms HIGH like NEWS2 (3 points).
+    return VitalThresholds(non_critical=Limit(low=50, high=120), critical=Limit(low=41, high=150))
 
 
 def _default_sys_bp() -> VitalThresholds:
     # No critical bypass for blood pressure in v1 (see threshold rationale).
-    return VitalThresholds(non_critical=Limit(low=90, high=180))
+    # D-01 (Sprint 3): non-critical low 91, so systolic <= 90 is a violation like NEWS2.
+    return VitalThresholds(non_critical=Limit(low=91, high=180))
 
 
 def _default_dia_bp() -> VitalThresholds:
@@ -206,3 +208,38 @@ class AlarmEvent:
             "timestamp": self.timestamp.isoformat(),
             "risk_id": self.risk_id,
         }
+
+
+def _limit_to_dict(limit: Limit) -> dict:
+    return {side: value for side in ("low", "high") if (value := getattr(limit, side)) is not None}
+
+
+def thresholds_to_dict(thresholds: Thresholds) -> dict:
+    """Thresholds JSON of the API (A6.6); a missing ``low``/``high`` means "no limit"."""
+    return {
+        vital.value: {
+            "non_critical": _limit_to_dict(thresholds.for_vital(vital).non_critical),
+            "critical": _limit_to_dict(thresholds.for_vital(vital).critical),
+        }
+        for vital in Vital
+    }
+
+
+def thresholds_from_dict(data: dict) -> Thresholds:
+    """Inverse of :func:`thresholds_to_dict`; a missing vital keeps its default.
+
+    Raises ``ValueError`` for inconsistent limits (``low >= high`` or a
+    critical limit inside the non-critical band), see ``VitalThresholds``.
+    """
+    defaults = Thresholds()
+    per_vital = {}
+    for vital in Vital:
+        entry = data.get(vital.value)
+        if entry is None:
+            per_vital[vital.value] = defaults.for_vital(vital)
+            continue
+        per_vital[vital.value] = VitalThresholds(
+            non_critical=Limit(**entry.get("non_critical", {})),
+            critical=Limit(**entry.get("critical", {})),
+        )
+    return Thresholds(**per_vital)

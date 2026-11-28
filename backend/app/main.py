@@ -16,6 +16,7 @@ from argon2 import PasswordHasher
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from app.alarm.service import install_alarm_service
 from app.audit.log import AuditLog
 from app.audit.router import router as audit_router
 from app.auth.passwords import Passwords, default_password_hasher
@@ -105,6 +106,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(ingestion_router)
     app.include_router(audit_router)
+    install_alarm_service(app, sink_override=alarm_sink)  # ARC-003 wiring, A6.5 (PLN-09)
     return app
 
 
