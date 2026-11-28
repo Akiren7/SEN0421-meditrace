@@ -848,3 +848,19 @@ def test_duplicate_alarm_id_never_overwrites_an_open_alarm():
     run(mgr, [reading(0, spo2=82)])
     with pytest.raises(RuntimeError, match="duplicate alarm id"):
         run(mgr, [reading(0, "P-002", spo2=82)])
+
+
+def test_thresholds_json_round_trip_and_missing_vital_keeps_default():
+    """TC-015 / REQ-015: thresholds convert to the API JSON and back; a missing vital keeps its default."""
+    from app.alarm.models import thresholds_from_dict, thresholds_to_dict
+
+    data = thresholds_to_dict(Thresholds())
+    assert data["hr"] == {"non_critical": {"low": 50, "high": 120}, "critical": {"low": 41, "high": 150}}
+    assert data["sys_bp"]["critical"] == {}  # no limit = missing key (A6.6)
+    assert thresholds_from_dict(data) == Thresholds()
+
+    partial = thresholds_from_dict({"spo2": {"non_critical": {"low": 88}, "critical": {"low": 80}}})
+    assert partial.spo2 == VitalThresholds(Limit(low=88), Limit(low=80))
+    assert partial.hr == Thresholds().hr
+    with pytest.raises(ValueError):
+        thresholds_from_dict({"spo2": {"non_critical": {"low": 88}, "critical": {"low": 90}}})
