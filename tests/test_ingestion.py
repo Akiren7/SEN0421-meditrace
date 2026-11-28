@@ -1,52 +1,45 @@
 """Integration tests of Ingestion & Validation (ARC-002) through the HTTP API.
 
-FastAPI TestClient + SQLite (``tmp_path``); same code path as PostgreSQL.
+FastAPI TestClient on the shared fixtures of ``tests/conftest.py`` (in-memory
+SQLite, or PostgreSQL through ``TEST_DATABASE_URL``).
 Integrity level 3 (IEEE 1012): REQ-002 and REQ-013 boundaries are covered
 both through the API and at unit level.
 """
-import sys
-from pathlib import Path
+from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+import pytest
+from conftest import TEST_PASSWORD
+from sqlalchemy import text
 
-from contextlib import contextmanager  # noqa: E402
-from datetime import UTC, datetime, timedelta  # noqa: E402
-
-import pytest  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-
-from app.config import Settings, decode_key, generate_key  # noqa: E402
-from app.hazard.log import EVENT_RISK, HazardEventType, HazardLog  # noqa: E402
-from app.ingestion.validation import check_plausibility  # noqa: E402
-from app.main import create_app  # noqa: E402
-from app.storage.repository import Repository  # noqa: E402
+from app.hazard.log import EVENT_RISK, HazardEventType, HazardLog
+from app.ingestion.validation import check_plausibility
+from app.storage.repository import Repository
 
 T0 = datetime(2026, 11, 14, 10, 0, 0, tzinfo=UTC)
 NORMAL = {"hr": 72, "sys_bp": 120, "dia_bp": 80, "spo2": 97}
 
 
-@pytest.fixture
-def forwarded() -> list:
-    """Readings handed to the Alarm Engine hook (the Sprint 3 wiring point)."""
-    return []
+def login(client, username: str) -> dict[str, str]:
+    response = client.post("/auth/login", json={"username": username, "password": TEST_PASSWORD})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
 @pytest.fixture
-def app(tmp_path: Path, forwarded: list):
-    settings = Settings(
-        database_url=f"sqlite:///{tmp_path / 'ingestion.db'}",
-        data_key=decode_key("DATA_KEY", generate_key()),
-        index_key=decode_key("INDEX_KEY", generate_key()),
-    )
-    app = create_app(settings, alarm_sink=forwarded.append)
-    yield app
-    app.state.database.dispose()  # release the SQLite file (Windows keeps it locked)
+def client(client):
+    """Shared client (conftest); reads go out as the demo Nurse, pairing as the demo Admin."""
+    client.headers.update(login(client, "nurse"))
+    client.admin_headers = login(client, "admin")
+    return client
 
 
 @pytest.fixture
-def client(app):
-    with TestClient(app) as test_client:
-        yield test_client
+def forwarded(app) -> list:
+    """Readings handed to the Alarm Engine hook ``app.state.alarm_sink``."""
+    received: list = []
+    app.state.alarm_sink = received.append
+    return received
 
 
 @contextmanager
@@ -72,6 +65,7 @@ def pair(client, device_id="D1", patient_id="P1", name="Test Patient"):
     return client.post(
         "/devices/pair",
         json={"device_id": device_id, "patient_id": patient_id, "patient_name": name},
+        headers=client.admin_headers,
     )
 
 
@@ -256,15 +250,16 @@ def test_readings_query_validation(client):
     assert client.get("/patients/P1/readings?limit=86401").status_code == 422
 
 
-def test_tampered_reading_gives_clear_error_not_wrong_data(client, tmp_path):
+def test_tampered_reading_gives_clear_error_not_wrong_data(client, app):
     """TC-010 / REQ-010: tampered stored vitals -> GET answers 500 with a clear message, no data."""
-    import sqlite3
-
     pair(client)
     client.post("/readings", json=reading())
-    with sqlite3.connect(tmp_path / "ingestion.db") as conn:
-        (blob,) = conn.execute("SELECT vitals_enc FROM readings").fetchone()
-        conn.execute("UPDATE readings SET vitals_enc = ?", (blob[:-1] + bytes([blob[-1] ^ 1]),))
+    with app.state.database.engine.begin() as conn:
+        blob = conn.execute(text("SELECT vitals_enc FROM readings")).scalar_one()
+        conn.execute(
+            text("UPDATE readings SET vitals_enc = :blob"),
+            {"blob": blob[:-1] + bytes([blob[-1] ^ 1])},
+        )
     response = client.get("/patients/P1/readings")
     assert response.status_code == 500
     assert response.json() == {
