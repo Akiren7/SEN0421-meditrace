@@ -124,9 +124,11 @@ def audit(
 ) -> None:
     """Write one append-only entry for this request (A6.4 interface).
 
-    ``user=None`` records the actor ``anonymous``. Call it after the unit of
-    work of the request is committed (or before it starts): the entry is
-    committed in a separate session.
+    ``user=None`` records the actor ``anonymous``. Call it only after the unit
+    of work of the request is committed (or before its first write): the entry
+    is committed in a separate session. With an uncommitted write still open,
+    in-memory SQLite (one shared connection) would commit that write too, and a
+    SQLite file fails with "database is locked" (PostgreSQL is not affected).
     """
     log: AuditLog = request.app.state.audit_log
     log.write(
