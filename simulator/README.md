@@ -10,14 +10,14 @@ Start the backend first (from `backend/`: `uvicorn app.main:app --reload`, or `d
 > Without `DATA_KEY` / `INDEX_KEY` the backend runs in development mode with an **in-memory** database: every restart (also every code change with `--reload`) starts empty, so restart the simulator too — it pairs its devices again at start-up. Set both keys (see `.env.example`) for persistent data.
 
 ```bash
-python simulator/simulator.py --url http://localhost:8000 --patients 5 --scenario normal
+python simulator/simulator.py --url http://localhost:8000 --patients 5 --scenario normal --password <DEMO_PASSWORD>
 python simulator/simulator.py --scenario deterioration --patients 3 --duration 180
 python simulator/simulator.py --scenario disconnect --disconnect-after 15 --duration 40
 ```
 
-Options: `--url`, `--patients`, `--scenario`, `--duration` (seconds, default: until Ctrl+C), `--seed` (reproducible noise), `--disconnect-after`, `--verbose` (print every reading). Only the standard library and `httpx` are needed (`pip install -r backend/requirements.txt`).
+Options: `--url`, `--patients`, `--scenario`, `--duration` (seconds, default: until Ctrl+C), `--seed` (reproducible noise), `--disconnect-after`, `--verbose` (print every reading), `--username` / `--password` (Admin login for pairing; default: env `SIM_USERNAME` / `SIM_PASSWORD`, else the demo user `admin` with `DEMO_PASSWORD`). Only the standard library and `httpx` are needed (`pip install -r backend/requirements.txt`).
 
-The simulator first pairs device `SIM-DEV-00n` with patient `SIM-P00n` (`POST /devices/pair`) and then posts one reading per patient per second (`POST /readings`). Every reading that is not `accepted` is printed; a summary is printed at the end.
+The simulator first logs in once as an Admin (`POST /auth/login`, Sprint 3: pairing is Admin-only), pairs device `SIM-DEV-00n` with patient `SIM-P00n` with that token (`POST /devices/pair`) and then posts one reading per patient per second (`POST /readings`) **without** a token (device endpoint on the trusted ward network, team decision D-05). Without any password it stops with an explanation (exit code 2). Every reading that is not `accepted` is printed; a summary is printed at the end.
 
 ## Scenarios
 

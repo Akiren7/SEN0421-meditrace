@@ -215,19 +215,20 @@ def test_blind_index_depends_on_separate_key(keys: tuple[bytes, bytes]):
 def test_settings_validate_keys():
     """TC-010 / REQ-010: keys come from the environment, must be 32 bytes and different."""
     data_key, index_key = generate_key(), generate_key()
-    settings = Settings.from_env({"DATA_KEY": data_key, "INDEX_KEY": index_key})
+    jwt = {"JWT_SECRET": "dummy-test-jwt-secret-at-least-32-bytes"}
+    settings = Settings.from_env({"DATA_KEY": data_key, "INDEX_KEY": index_key, **jwt})
     assert settings.database_url == "sqlite:///./meditrace.db"
     assert not settings.ephemeral_keys
     assert data_key not in repr(settings) and "<hidden>" in repr(settings)
 
-    with pytest.raises(ConfigError):
-        Settings.from_env({"DATA_KEY": data_key})  # INDEX_KEY missing
-    with pytest.raises(ConfigError):
-        Settings.from_env({"DATA_KEY": data_key, "INDEX_KEY": data_key})  # same key
-    with pytest.raises(ConfigError):
-        Settings.from_env({"DATA_KEY": "c2hvcnQ=", "INDEX_KEY": index_key})  # 5 bytes
-    with pytest.raises(ConfigError):
-        Settings.from_env({"DATA_KEY": "not base64!", "INDEX_KEY": index_key})
+    with pytest.raises(ConfigError, match="INDEX_KEY is not set"):
+        Settings.from_env({"DATA_KEY": data_key, **jwt})
+    with pytest.raises(ConfigError, match="must be different"):
+        Settings.from_env({"DATA_KEY": data_key, "INDEX_KEY": data_key, **jwt})
+    with pytest.raises(ConfigError, match="must decode to 32 bytes"):
+        Settings.from_env({"DATA_KEY": "c2hvcnQ=", "INDEX_KEY": index_key, **jwt})  # 5 bytes
+    with pytest.raises(ConfigError, match="not valid base64"):
+        Settings.from_env({"DATA_KEY": "not base64!", "INDEX_KEY": index_key, **jwt})
 
 
 def test_settings_without_keys_use_ephemeral_keys(caplog: pytest.LogCaptureFixture):
@@ -255,18 +256,24 @@ def test_persistent_database_requires_keys(url):
 
 
 def test_development_mode_api_works_without_keys():
-    """TC-010 / REQ-010: without keys the API runs on an in-memory database shared by all requests."""
+    """TC-010 / REQ-010: without keys the API runs on an in-memory database with demo users."""
     from fastapi.testclient import TestClient
 
     from app.main import create_app
 
-    app = create_app(Settings.from_env({}))
+    app = create_app(Settings.from_env({"DEMO_PASSWORD": "dev-only-demo-password"}))
+
+    def login(username: str) -> dict[str, str]:
+        body = {"username": username, "password": "dev-only-demo-password"}
+        return {"Authorization": f"Bearer {client.post('/auth/login', json=body).json()['access_token']}"}
+
     with TestClient(app) as client:
         pair = {"device_id": "D1", "patient_id": "P1", "patient_name": "Test Patient"}
-        assert client.post("/devices/pair", json=pair).status_code == 201
+        assert client.post("/devices/pair", json=pair, headers=login("admin")).status_code == 201
         reading = {"device_id": "D1", "timestamp": "2026-11-14T10:00:00Z", **VITALS}
         assert client.post("/readings", json=reading).json() == {"status": "accepted"}
-        assert [r["hr"] for r in client.get("/patients/P1/readings").json()] == [77]
+        readings = client.get("/patients/P1/readings", headers=login("nurse")).json()
+        assert [r["hr"] for r in readings] == [77]
 
 
 # --- TC-020: encryption overhead (smoke benchmark) ------------------------------

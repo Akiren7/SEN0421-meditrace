@@ -10,17 +10,25 @@ Transactions: methods only ``flush``; the caller ends the unit of work with
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Device, HazardEvent, Patient, Reading, utc_now
+from app.models import AuditEntry, Device, HazardEvent, Patient, Reading, User, utc_now
 from app.storage.crypto import FieldCipher, blind_index
+
+if TYPE_CHECKING:  # pragma: no cover
+    from app.db import Database
+
+# Key of the PostgreSQL advisory lock that serialises audit-log appends (hash chain).
+AUDIT_CHAIN_LOCK_KEY = 62304
 
 VITAL_FIELDS: tuple[str, ...] = ("hr", "sys_bp", "dia_bp", "spo2")
 
@@ -70,6 +78,54 @@ class HazardEventRecord:
     event_type: str
     risk_id: str
     detail: str
+
+
+@dataclass(frozen=True)
+class UserRecord:
+    """A login account. The hash never leaves ARC-005 and is hidden in ``repr``."""
+
+    username: str
+    role: str
+    password_hash: str = field(repr=False)
+    failed_attempts: int
+    locked_until: datetime | None
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class AuditRecord:
+    """Audit log entry as stored (contract: AuditEntry + hash chain fields)."""
+
+    id: int
+    timestamp: datetime
+    actor: str
+    role: str | None
+    action: str
+    resource: str
+    outcome: str
+    detail: str
+    prev_hash: str
+    entry_hash: str
+
+
+@dataclass(frozen=True)
+class PatientSummaryRecord:
+    """Decrypted patient with its paired device and newest reading (``GET /patients``)."""
+
+    patient_id: str
+    name: str
+    device_id: str | None
+    last_reading: StoredReading | None
+
+
+@contextmanager
+def open_repository(database: Database, cipher: FieldCipher, index_key: bytes) -> Iterator[Repository]:
+    """A repository over a new session; uncommitted work is rolled back on exit."""
+    session = database.session()
+    try:
+        yield Repository(session, cipher, index_key)
+    finally:
+        session.close()
 
 
 def _name_aad(patient_id: str) -> bytes:
@@ -212,22 +268,40 @@ class Repository:
             .order_by(Reading.timestamp.desc(), Reading.id.desc())
             .limit(limit)
         )
-        readings = []
-        for row in rows:
-            vitals = self._cipher.decrypt_json(
-                row.vitals_enc, _vitals_aad(row.patient_id, row.device_id)
-            )
-            readings.append(
-                StoredReading(
-                    id=row.id,
-                    patient_id=row.patient_id,
-                    device_id=row.device_id,
-                    timestamp=row.timestamp,
-                    valid=row.valid,
-                    **{name: vitals[name] for name in VITAL_FIELDS},
+        return [self._to_stored_reading(row) for row in rows]
+
+    def _to_stored_reading(self, row: Reading) -> StoredReading:
+        vitals = self._cipher.decrypt_json(row.vitals_enc, _vitals_aad(row.patient_id, row.device_id))
+        return StoredReading(
+            id=row.id,
+            patient_id=row.patient_id,
+            device_id=row.device_id,
+            timestamp=row.timestamp,
+            valid=row.valid,
+            **{name: vitals[name] for name in VITAL_FIELDS},
+        )
+
+    # Implements REQ-010
+    def list_patient_summaries(self) -> list[PatientSummaryRecord]:
+        """All patients sorted by ID, decrypted, with paired device and newest reading."""
+        devices = {d.patient_id: d.id for d in self._session.scalars(select(Device))}
+        summaries = []
+        for patient in self._session.scalars(select(Patient).order_by(Patient.id)):
+            newest = self._session.scalars(
+                select(Reading)
+                .where(Reading.patient_id == patient.id)
+                .order_by(Reading.timestamp.desc(), Reading.id.desc())
+                .limit(1)
+            ).first()
+            summaries.append(
+                PatientSummaryRecord(
+                    patient_id=patient.id,
+                    name=self._to_patient_record(patient).name,
+                    device_id=devices.get(patient.id),
+                    last_reading=None if newest is None else self._to_stored_reading(newest),
                 )
             )
-        return readings
+        return summaries
 
     def count_readings(self) -> int:
         """Number of stored readings (used by tests and the simulator summary)."""
@@ -273,3 +347,130 @@ class Repository:
             risk_id=row.risk_id,
             detail=row.detail,
         )
+
+    # -- users (ARC-005) ----------------------------------------------------------
+    @staticmethod
+    def _to_user_record(row: User) -> UserRecord:
+        return UserRecord(
+            username=row.username,
+            role=row.role,
+            password_hash=row.password_hash,
+            failed_attempts=row.failed_attempts,
+            locked_until=row.locked_until,
+            created_at=row.created_at,
+        )
+
+    def _user_row(self, username: str, *, for_update: bool = False) -> User | None:
+        query = select(User).where(User.username == username)
+        if for_update:  # PostgreSQL: SELECT ... FOR UPDATE (SQLite serialises writers anyway)
+            query = query.with_for_update()
+        return self._session.scalars(query).first()
+
+    def get_user(self, username: str, *, for_update: bool = False) -> UserRecord | None:
+        """Return the account or ``None``; ``for_update`` locks the row until commit."""
+        row = self._user_row(username, for_update=for_update)
+        return None if row is None else self._to_user_record(row)
+
+    def add_user(self, username: str, role: str, password_hash: str) -> UserRecord:
+        """Create an account (the caller hashes the password with Argon2id)."""
+        row = User(username=username, role=role, password_hash=password_hash, failed_attempts=0)
+        self._session.add(row)
+        self._session.flush()
+        return self._to_user_record(row)
+
+    # Implements REQ-008
+    def set_login_state(
+        self, username: str, *, failed_attempts: int, locked_until: datetime | None
+    ) -> None:
+        """Store the failed-login counter and the lock time of an account."""
+        row = self._user_row(username)
+        if row is None:
+            raise KeyError(username)
+        row.failed_attempts = failed_attempts
+        row.locked_until = locked_until
+        self._session.flush()
+
+    def set_password_hash(self, username: str, password_hash: str) -> None:
+        """Replace a hash (re-hash with new Argon2 parameters after a successful login)."""
+        row = self._user_row(username)
+        if row is None:
+            raise KeyError(username)
+        row.password_hash = password_hash
+        self._session.flush()
+
+    # -- audit log (ARC-006) ---------------------------------------------------------
+    @staticmethod
+    def _to_audit_record(row: AuditEntry) -> AuditRecord:
+        return AuditRecord(
+            id=row.id,
+            timestamp=row.timestamp,
+            actor=row.actor,
+            role=row.role,
+            action=row.action,
+            resource=row.resource,
+            outcome=row.outcome,
+            detail=row.detail,
+            prev_hash=row.prev_hash,
+            entry_hash=row.entry_hash,
+        )
+
+    def lock_audit_chain(self) -> None:
+        """Serialise appends across processes (PostgreSQL advisory lock until commit)."""
+        if self._session.get_bind().dialect.name == "postgresql":
+            self._session.execute(
+                text("SELECT pg_advisory_xact_lock(:key)"), {"key": AUDIT_CHAIN_LOCK_KEY}
+            )
+
+    def last_audit_hash(self) -> str | None:
+        """``entry_hash`` of the newest entry, ``None`` for an empty log."""
+        return self._session.scalar(
+            select(AuditEntry.entry_hash).order_by(AuditEntry.id.desc()).limit(1)
+        )
+
+    # Implements REQ-011
+    # Controls RISK-007
+    def add_audit_entry(
+        self,
+        *,
+        timestamp: datetime,
+        actor: str,
+        role: str | None,
+        action: str,
+        resource: str,
+        outcome: str,
+        detail: str,
+        prev_hash: str,
+        entry_hash: str,
+    ) -> AuditRecord:
+        """Append one entry (written by ``app.audit.log`` only; never updated or deleted)."""
+        row = AuditEntry(
+            timestamp=timestamp,
+            actor=actor,
+            role=role,
+            action=action,
+            resource=resource,
+            outcome=outcome,
+            detail=detail,
+            prev_hash=prev_hash,
+            entry_hash=entry_hash,
+        )
+        self._session.add(row)
+        self._session.flush()
+        return self._to_audit_record(row)
+
+    def list_audit_entries(
+        self, *, limit: int, actor: str | None = None, action: str | None = None
+    ) -> list[AuditRecord]:
+        """Newest first, optionally filtered by exact ``actor`` / ``action``."""
+        query = select(AuditEntry)
+        if actor is not None:
+            query = query.where(AuditEntry.actor == actor)
+        if action is not None:
+            query = query.where(AuditEntry.action == action)
+        rows = self._session.scalars(query.order_by(AuditEntry.id.desc()).limit(limit))
+        return [self._to_audit_record(row) for row in rows]
+
+    def iter_audit_chain(self) -> Iterator[AuditRecord]:
+        """All entries in insertion order (for the hash-chain check)."""
+        for row in self._session.scalars(select(AuditEntry).order_by(AuditEntry.id)):
+            yield self._to_audit_record(row)

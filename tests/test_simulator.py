@@ -17,12 +17,9 @@ from datetime import UTC, datetime, timedelta  # noqa: E402
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
+from conftest import TEST_PASSWORD  # noqa: E402
 
-from app.config import Settings, decode_key, generate_key  # noqa: E402
 from app.ingestion.validation import check_plausibility  # noqa: E402
-from app.main import create_app  # noqa: E402
-from app.storage.repository import Repository  # noqa: E402
 
 # Load simulator/simulator.py by path: the folder and the module share the name "simulator".
 _spec = importlib.util.spec_from_file_location("meditrace_simulator", ROOT / "simulator" / "simulator.py")
@@ -160,12 +157,14 @@ def test_generate_reading_is_deterministic_and_checks_input():
 
 
 def test_run_sends_one_reading_per_patient_per_second():
-    """TC-001 / REQ-001: 3 patients for 10 s -> 10 readings each, 1 s apart, after pairing."""
-    requests: list[tuple[str, dict]] = []
+    """TC-001 / REQ-001: 3 patients for 10 s -> 10 readings each, 1 s apart, after login + pairing."""
+    requests: list[tuple[str, dict, str | None]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
-        requests.append((request.url.path, body))
+        requests.append((request.url.path, body, request.headers.get("Authorization")))
+        if request.url.path == "/auth/login":
+            return httpx.Response(200, json={"access_token": "tok", "token_type": "bearer"})
         if request.url.path == "/devices/pair":
             return httpx.Response(201, json={**body, "status": "paired"})
         return httpx.Response(201, json={"status": "accepted"})
@@ -174,41 +173,63 @@ def test_run_sends_one_reading_per_patient_per_second():
     states = sim.build_states(3, "normal", start=START)
     with httpx.Client(base_url="http://sim.test", transport=httpx.MockTransport(handler)) as client:
         summary = sim.run(
-            client, states, "normal", duration=10, sleep=clock.sleep, clock=clock, log=lambda _m: None
+            client, states, "normal", duration=10, sleep=clock.sleep, clock=clock,
+            log=lambda _m: None, credentials=("admin", "pw"),
         )
 
-    pairs = [b for path, b in requests if path == "/devices/pair"]
-    posts = [b for path, b in requests if path == "/readings"]
+    assert requests[0][:2] == ("/auth/login", {"username": "admin", "password": "pw"})
+    pairs = [r for r in requests if r[0] == "/devices/pair"]
+    posts = [r for r in requests if r[0] == "/readings"]
     assert len(pairs) == 3
-    assert requests[:3] == [("/devices/pair", b) for b in pairs]  # pairing happens first
-    per_device = Counter(b["device_id"] for b in posts)
+    assert requests[1:4] == pairs  # pairing happens right after the login
+    assert {auth for _path, _body, auth in pairs} == {"Bearer tok"}  # pairing with the Admin token
+    assert {auth for _path, _body, auth in posts} == {None}  # readings without token (D-05)
+    per_device = Counter(body["device_id"] for _path, body, _auth in posts)
     assert per_device == {s.device_id: 10 for s in states}
     assert summary.sent == 30 and summary.outcomes == {"accepted": 30}
     assert clock.slept == pytest.approx(9.0)  # ticks at t = 0..9 s
 
 
-def test_run_against_real_api(tmp_path):
-    """TC-001 / REQ-001, REQ-013: simulator -> API: paired readings stored, unpaired device rejected."""
-    settings = Settings(
-        database_url=f"sqlite:///{tmp_path / 'sim.db'}",
-        data_key=decode_key("DATA_KEY", generate_key()),
-        index_key=decode_key("INDEX_KEY", generate_key()),
-    )
-    app = create_app(settings)
+def test_run_against_real_api(client, repo):
+    """TC-001 / REQ-001, REQ-013: simulator -> API: Admin login, paired readings stored, unpaired rejected."""
     clock = FakeClock()
     states = sim.build_states(2, "unpaired", start=START)
-    with TestClient(app) as client:
-        summary = sim.run(
-            client, states, "unpaired", duration=5, sleep=clock.sleep, clock=clock, log=lambda _m: None
-        )
-        session = app.state.database.session()
-        repo = Repository(session, app.state.cipher, settings.index_key)
-        stored = {s.patient_id: repo.list_readings(s.patient_id, 100) for s in states if s.paired}
-        events = repo.list_hazard_events()
-        session.close()
-    app.state.database.dispose()
+    summary = sim.run(
+        client, states, "unpaired", duration=5, sleep=clock.sleep, clock=clock,
+        log=lambda _m: None, credentials=("admin", TEST_PASSWORD),
+    )
+    stored = {s.patient_id: repo.list_readings(s.patient_id, 100) for s in states if s.paired}
+    events = repo.list_hazard_events()
 
     assert summary.outcomes == {"accepted": 10, "rejected": 5}
     assert all(len(readings) == 5 for readings in stored.values())
     assert [e.event_type for e in events] == ["UNPAIRED_DEVICE"] * 5
     assert {e.device_id for e in events} == {"SIM-DEV-UNPAIRED"}
+
+
+def test_wrong_credentials_stop_the_run_before_pairing(client, repo):
+    """TC-001 / REQ-001, REQ-009: a failed Admin login stops the simulator; nothing is paired."""
+    states = sim.build_states(1, "normal", start=START)
+    with pytest.raises(RuntimeError, match="login as admin failed: HTTP 401"):
+        sim.run(client, states, "normal", duration=1, log=lambda _m: None, credentials=("admin", "wrong"))
+    with pytest.raises(RuntimeError, match="pairing SIM-DEV-001 failed: HTTP 401"):
+        sim.run(client, states, "normal", duration=1, log=lambda _m: None)  # no login at all
+    assert repo.get_device_patient("SIM-DEV-001") is None
+
+
+def test_credentials_come_from_arguments_then_environment():
+    """TC-001 / REQ-001: --username/--password, else SIM_USERNAME/SIM_PASSWORD, else demo admin."""
+    args = sim.parse_args(["--username", "boss", "--password", "pw1"])
+    assert sim.resolve_credentials(args, {"SIM_PASSWORD": "pw2"}) == ("boss", "pw1")
+    args = sim.parse_args([])
+    assert sim.resolve_credentials(args, {"SIM_USERNAME": "op", "SIM_PASSWORD": "pw2"}) == ("op", "pw2")
+    assert sim.resolve_credentials(args, {"DEMO_PASSWORD": "demo"}) == ("admin", "demo")
+    assert sim.resolve_credentials(args, {}) is None
+
+
+def test_main_without_password_exits_with_error(monkeypatch, capsys):
+    """TC-001 / REQ-001: without any password the simulator explains what to set and exits 2."""
+    for name in ("SIM_USERNAME", "SIM_PASSWORD", "DEMO_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+    assert sim.main(["--duration", "1"]) == 2
+    assert "SIM_PASSWORD" in capsys.readouterr().err
