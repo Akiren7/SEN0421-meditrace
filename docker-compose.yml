@@ -1,8 +1,8 @@
-# MediTrace local stack: PostgreSQL 16 + FastAPI backend (Sprint 2).
+# MediTrace local stack: PostgreSQL 16 + FastAPI backend (Sprint 3: with auth and audit log).
 #
 #   cp .env.example .env      # then replace the dummy keys (never commit .env)
 #   docker compose up
-#   python simulator/simulator.py --url http://localhost:8000 --patients 5
+#   python simulator/simulator.py --url http://localhost:8000 --patients 5 --password <DEMO_PASSWORD>
 #
 # API: http://localhost:8000 (OpenAPI docs: http://localhost:8000/docs)
 services:
@@ -33,6 +33,9 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-meditrace}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-meditrace}
       DATA_KEY: ${DATA_KEY:?set DATA_KEY in .env (copy .env.example)}
       INDEX_KEY: ${INDEX_KEY:?set INDEX_KEY in .env (copy .env.example)}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (copy .env.example)}
+      DEMO_USERS: ${DEMO_USERS:-0}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
     volumes:
