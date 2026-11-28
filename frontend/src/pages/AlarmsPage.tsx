@@ -43,8 +43,9 @@ export function AlarmsPage() {
         )}
       </div>
       <p className="muted small">
-        An ACTIVE alarm can only leave this list by acknowledgement (REQ-007). RESOLVED (value back to normal after acknowledgement) is set by the
-        Alarm Engine in Sprint 3.
+        An ACTIVE HIGH alarm leaves this list only by acknowledgement (REQ-007), even if the value is normal again; unacknowledged for 60 s it is
+        escalated (REQ-025). MEDIUM and LOW alarms are resolved by the server when the condition clears (team decision D-02). Live updates arrive over
+        the WebSocket.
       </p>
     </section>
   )

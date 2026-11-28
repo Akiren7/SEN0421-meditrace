@@ -13,10 +13,16 @@ interface Props {
   series: Series[]
   domain: [number, number]
   /** Threshold lines (non-critical and critical limits). */
-  limits?: Array<{ value: number; label: string; critical?: boolean }>
+  limits?: Array<{ value?: number; label: string; critical?: boolean }>
 }
 
 const hhmm = (t: number) => new Date(t).toISOString().slice(11, 16)
+const hhmmss = (t: number) => new Date(t).toISOString().slice(11, 19)
+/** HH:MM for long ranges; HH:MM:SS when less than 2 h of data are shown (live demo after start-up). */
+const tickFormat = (series: Series[]) => {
+  const times = series.flatMap((s) => (s.points.length ? [s.points[0].t, s.points[s.points.length - 1].t] : []))
+  return times.length && Math.max(...times) - Math.min(...times) < 2 * 3600_000 ? hhmmss : hhmm
+}
 
 // Implements REQ-014
 /** 24-h time-series chart of one or two vitals (points already downsampled, REQ-023). */
@@ -30,11 +36,11 @@ export function VitalChart({ title, unit, series, domain, limits = [] }: Props) 
         <ResponsiveContainer width="100%" height={200} initialDimension={{ width: 800, height: 200 }}>
           <LineChart margin={{ top: 8, right: 16, bottom: 4, left: 0 }}>
             <CartesianGrid stroke="#e6e9ef" vertical={false} />
-            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tickFormatter={hhmm} minTickGap={40} fontSize={12} allowDuplicatedCategory={false} />
+            <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" tickFormatter={tickFormat(series)} minTickGap={40} fontSize={12} allowDuplicatedCategory={false} />
             <YAxis domain={domain} width={40} fontSize={12} allowDataOverflow />
             <Tooltip labelFormatter={(t) => `${new Date(Number(t)).toISOString().slice(11, 19)} UTC`} formatter={(v, name) => [`${v} ${unit}`, name]} />
             {series.length > 1 && <Legend verticalAlign="top" height={24} iconType="plainline" />}
-            {limits.map((l) => (
+            {limits.filter((l): l is { value: number; label: string; critical?: boolean } => l.value !== undefined).map((l) => (
               <ReferenceLine
                 key={`${l.label}-${l.value}`}
                 y={l.value}
