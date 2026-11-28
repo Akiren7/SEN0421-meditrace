@@ -3,12 +3,15 @@ import { activeAlarms } from '../lib/alarms'
 import { can } from '../lib/permissions'
 import { formatUtcTime } from '../lib/status'
 import { useSession, useWard } from '../state/contexts'
+import { ConnectionBanner } from './ConnectionBanner'
 import { HealthBadge } from './HealthBadge'
 import { HighAlarmBanner } from './HighAlarmBanner'
 
+const CONNECTION_LABEL = { open: 'connected', connecting: 'connecting…', closed: 'disconnected' } as const
+
 export function Layout() {
-  const { user, logout } = useSession()
-  const { alarms, now } = useWard()
+  const { user, logout, mode } = useSession()
+  const { alarms, now, connection } = useWard()
   const navigate = useNavigate()
   const role = user?.role
   const clinical = can(role, 'view_patients')
@@ -34,6 +37,11 @@ export function Layout() {
           {(can(role, 'read_hazard_log') || can(role, 'read_audit_log')) && <NavLink to="/logs">Logs</NavLink>}
         </nav>
         <div className="topbar__right">
+          {clinical && (
+            <span className={`live live--${connection}`} data-testid="live-state" title="Alarm WebSocket">
+              <span className="health__dot" aria-hidden="true" /> Live alarms: {CONNECTION_LABEL[connection]}
+            </span>
+          )}
           <HealthBadge />
           {user && (
             <span className="user-chip" data-testid="user-chip">
@@ -52,9 +60,12 @@ export function Layout() {
           </button>
         </div>
       </header>
-      <div className="mockbar">
-        SIMULATED DATA — mock snapshot at {formatUtcTime(now.toISOString())}. Live data via WebSocket in Sprint 3. Not for clinical use.
+      <div className={`mockbar ${mode === 'live' ? 'mockbar--live' : ''}`}>
+        {mode === 'mock'
+          ? `SIMULATED DATA — mock mode, snapshot at ${formatUtcTime(now.toISOString())}. Not for clinical use.`
+          : `LIVE — data from the MediTrace backend (simulated devices). Not for clinical use. Clock ${formatUtcTime(now.toISOString())}.`}
       </div>
+      {clinical && <ConnectionBanner />}
       {clinical && <HighAlarmBanner />}
       <main className="content">
         <Outlet />
