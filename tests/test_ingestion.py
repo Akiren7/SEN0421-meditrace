@@ -349,3 +349,67 @@ def test_invalid_json_body_is_rejected(client):
     )
     assert response.status_code == 422
     assert client.get("/health").json() == {"status": "ok"}
+
+
+# --- TC-009: role guards of the ingestion and patient endpoints (Sprint 3) ----------------
+
+
+@pytest.mark.parametrize("role", ["Doctor", "Nurse", "Auditor"])
+def test_only_admin_can_pair_devices(client, auth_headers, app, role):
+    """TC-009 / REQ-009, REQ-013: Doctor/Nurse/Auditor -> 403 on pairing, nothing is paired."""
+    body = {"device_id": "D1", "patient_id": "P1", "patient_name": "Test Patient"}
+    assert client.post("/devices/pair", json=body, headers=auth_headers(role)).status_code == 403
+    with repository(app) as repo:
+        assert repo.get_device_patient("D1") is None and not repo.patient_exists("P1")
+
+
+@pytest.mark.parametrize("role", ["Admin", "Auditor"])
+def test_admin_and_auditor_cannot_read_patient_data(client, auth_headers, role):
+    """TC-009 / REQ-009: Admin/Auditor -> 403 on readings and the patient list."""
+    pair(client)
+    client.post("/readings", json=reading())
+    assert client.get("/patients/P1/readings", headers=auth_headers(role)).status_code == 403
+    assert client.get("/patients", headers=auth_headers(role)).status_code == 403
+
+
+def test_device_endpoint_needs_no_user_token(client, app, forwarded):
+    """TC-009 / REQ-009, REQ-013: POST /readings works without token (D-05); unpaired still rejected."""
+    pair(client)
+    client.headers.pop("Authorization")
+    assert client.post("/readings", json=reading()).json() == {"status": "accepted"}
+    assert client.post("/readings", json=reading(device_id="D9")).status_code == 422
+    assert len(forwarded) == 1
+
+
+def test_pairing_tells_the_alarm_engine_about_the_patient(client, app):
+    """TC-013 / REQ-013: paired and already_paired call on_device_paired; a conflict does not."""
+    calls = []
+    app.state.on_device_paired = lambda patient_id, device_id: calls.append((patient_id, device_id))
+    pair(client)
+    pair(client)
+    pair(client, "D2", "P1")  # 409
+    assert calls == [("P1", "D1"), ("P1", "D1")]
+
+
+# --- GET /patients (PatientSummary) -------------------------------------------------------
+
+
+def test_patient_list_has_decrypted_names_devices_and_latest_reading(client):
+    """TC-010 / REQ-010: GET /patients -> sorted PatientSummary list, names decrypted for Doctor/Nurse."""
+    pair(client, "D2", "P2", "Second Patient")
+    pair(client, "D1", "P1", "Test Patient")
+    client.post("/readings", json=reading(timestamp=T0, hr=70))
+    client.post("/readings", json=reading(timestamp=T0 + timedelta(seconds=1), hr=71))
+
+    patients = client.get("/patients").json()
+    assert [p["patient_id"] for p in patients] == ["P1", "P2"]
+    first, second = patients
+    assert (first["name"], first["device_id"]) == ("Test Patient", "D1")
+    assert first["last_reading"]["hr"] == 71
+    assert first["last_reading"]["timestamp"] == "2026-11-14T10:00:01Z"
+    assert second == {"patient_id": "P2", "name": "Second Patient", "device_id": "D2", "last_reading": None}
+
+
+def test_patient_list_is_empty_without_patients(client):
+    """TC-010 / REQ-010: no patients -> empty list (not an error)."""
+    assert client.get("/patients").json() == []
