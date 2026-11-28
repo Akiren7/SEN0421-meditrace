@@ -1,4 +1,4 @@
-import { VITALS, type PatientStatus, type Reading, type Vital } from '../types'
+import { VITALS, type Alarm, type PatientStatus, type Reading, type Vital } from '../types'
 import {
   CONFIRMATION_READINGS,
   DATA_LOSS_TIMEOUT_MS,
@@ -12,7 +12,7 @@ export type VitalLevel = 'normal' | 'non-critical' | 'critical'
 export function vitalLevel(vital: Vital, value: number, thresholds: Thresholds = DEFAULT_THRESHOLDS): VitalLevel {
   const t = thresholds[vital]
   if (violates(t.critical, value)) return 'critical'
-  if (violates(t.nonCritical, value)) return 'non-critical'
+  if (violates(t.non_critical, value)) return 'non-critical'
   return 'normal'
 }
 
@@ -35,8 +35,10 @@ export function violationStreak(readings: readonly Reading[], vital: Vital, thre
 /**
  * Card status of one patient, using the same rules as the Alarm Engine (ARC-003):
  * - `data_loss`: no valid reading for ≥ 10 s (REQ-003);
- * - `alarm`: latest valid reading is critical (immediate HIGH) or a non-critical violation
- *   persisted for ≥ 5 consecutive valid readings (MEDIUM) (REQ-015);
+ * - `alarm`: latest valid reading is critical (immediate HIGH), a non-critical violation
+ *   persisted for ≥ 5 consecutive valid readings (MEDIUM) (REQ-015), or the server reports an
+ *   ACTIVE HIGH/MEDIUM alarm for the patient (`alarms`, live mode: the dashboard only sees the
+ *   newest reading, so the server's smart validation is authoritative);
  * - `warning`: latest valid reading violates a non-critical limit, not yet confirmed;
  * - `normal`: otherwise.
  * Display only — the authoritative alarm decision stays in the backend.
@@ -45,10 +47,12 @@ export function patientStatus(
   readings: readonly Reading[],
   now: Date,
   thresholds: Thresholds = DEFAULT_THRESHOLDS,
+  alarms: readonly Alarm[] = [],
 ): PatientStatus {
   const valid = validReadings(readings)
   const last = valid.at(-1)
   if (!last || now.getTime() - Date.parse(last.timestamp) >= DATA_LOSS_TIMEOUT_MS) return 'data_loss'
+  if (alarms.some((a) => a.state === 'ACTIVE' && a.priority !== 'LOW')) return 'alarm'
 
   let warning = false
   for (const vital of VITALS) {
