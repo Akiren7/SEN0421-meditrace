@@ -36,7 +36,8 @@ export function can(role: Role | undefined, action: Action): boolean {
 }
 
 /** First screen after login for each role. */
-export function homePath(role: Role): string {
+export function homePath(role: Role | undefined): string {
+  if (!role) return '/login'
   if (can(role, 'view_patients')) return '/patients'
   if (role === 'Admin') return '/admin'
   return '/logs'
