@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildMockWard } from '../mock/ward'
 import type { Reading } from '../types'
+import { DEFAULT_THRESHOLDS, formatCritical, formatLimit } from './thresholds'
 import { formatAge, patientStatus, violationStreak, vitalLevel } from './status'
 
 const NOW = new Date('2026-11-14T09:30:00.000Z')
@@ -24,7 +25,7 @@ function readings(values: Array<Partial<Reading>>, ageOfLast = 1): Reading[] {
   }))
 }
 
-describe('vital levels (A6 default thresholds)', () => {
+describe('vital levels (A6.6 default thresholds, D-01)', () => {
   it('a value equal to a limit is normal; strictly outside is a violation', () => {
     expect(vitalLevel('hr', 120)).toBe('normal')
     expect(vitalLevel('hr', 121)).toBe('non-critical')
@@ -32,6 +33,11 @@ describe('vital levels (A6 default thresholds)', () => {
     expect(vitalLevel('hr', 151)).toBe('critical')
     expect(vitalLevel('hr', 50)).toBe('normal')
     expect(vitalLevel('hr', 39)).toBe('critical')
+    // D-01 (NEWS2 alignment): HR 41 is non-critical, HR 40 is critical; systolic 91 normal, 90 alarms.
+    expect(vitalLevel('hr', 41)).toBe('non-critical')
+    expect(vitalLevel('hr', 40)).toBe('critical')
+    expect(vitalLevel('sys_bp', 91)).toBe('normal')
+    expect(vitalLevel('sys_bp', 90)).toBe('non-critical')
     expect(vitalLevel('spo2', 92)).toBe('normal')
     expect(vitalLevel('spo2', 91)).toBe('non-critical')
     expect(vitalLevel('spo2', 85)).toBe('non-critical')
@@ -50,6 +56,15 @@ describe('patient card status', () => {
 
   it('a critical value is an alarm at once (critical bypass)', () => {
     expect(patientStatus(readings([{}, {}, { spo2: 84 }]), NOW)).toBe('alarm')
+  })
+
+  it('an ACTIVE HIGH/MEDIUM alarm from the server makes the card an alarm (live mode sees only the newest reading)', () => {
+    const base = { id: 'a', patient_id: 'P-X', kind: 'THRESHOLD' as const, vital: 'hr' as const, value: 125, timestamp: NOW.toISOString(), risk_id: 'RISK-005', escalated: false, escalated_at: null }
+    const last = readings([{ hr: 125 }])
+    expect(patientStatus(last, NOW)).toBe('warning')
+    expect(patientStatus(last, NOW, undefined, [{ ...base, priority: 'MEDIUM', state: 'ACTIVE' }])).toBe('alarm')
+    expect(patientStatus(last, NOW, undefined, [{ ...base, priority: 'MEDIUM', state: 'ACKNOWLEDGED' }])).toBe('warning')
+    expect(patientStatus(readings([{}]), NOW, undefined, [{ ...base, priority: 'LOW', state: 'ACTIVE' }])).toBe('normal')
   })
 
   it('invalid readings are ignored: they neither alarm nor break a streak', () => {
@@ -71,6 +86,14 @@ describe('patient card status', () => {
     const ward = buildMockWard(NOW)
     const statuses = new Set(ward.patients.map((p) => patientStatus(ward.readings[p.id], NOW)))
     expect([...statuses].sort()).toEqual(['alarm', 'data_loss', 'normal', 'warning'])
+  })
+
+  it('describes thresholds the right way round (normal range vs. critical alarm condition)', () => {
+    expect(formatLimit(DEFAULT_THRESHOLDS.hr.non_critical)).toBe('50–120')
+    expect(formatCritical(DEFAULT_THRESHOLDS.hr.critical)).toBe('< 41 or > 150')
+    expect(formatLimit(DEFAULT_THRESHOLDS.spo2.non_critical)).toBe('≥ 92')
+    expect(formatCritical(DEFAULT_THRESHOLDS.spo2.critical)).toBe('< 85')
+    expect(formatCritical(DEFAULT_THRESHOLDS.sys_bp.critical)).toBe('none')
   })
 
   it('formats the time since the last reading', () => {
