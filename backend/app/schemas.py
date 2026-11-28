@@ -103,3 +103,58 @@ class HazardEventOut(BaseModel):
     event_type: str
     risk_id: str
     detail: str
+
+
+# --- Auth & RBAC (ARC-005) and Audit Log (ARC-006), Sprint 3 -------------------------
+
+RoleName = Literal["Admin", "Doctor", "Nurse", "Auditor"]
+Username = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.@-]+$"),
+]
+
+
+class LoginRequest(_Strict):
+    """``POST /auth/login`` body. The password length is capped (Argon2 cost per request)."""
+
+    username: Username
+    password: Annotated[str, StringConstraints(min_length=1, max_length=256)]
+
+
+class TokenResponse(BaseModel):
+    """User (token response): ``{access_token, token_type, expires_in, username, role}``."""
+
+    access_token: str
+    token_type: Literal["bearer"]
+    expires_in: int
+    username: str
+    role: RoleName
+
+
+class MeResponse(BaseModel):
+    """``GET /auth/me``: ``{username, role}``."""
+
+    username: str
+    role: RoleName
+
+
+class PatientSummaryOut(BaseModel):
+    """PatientSummary: ``{patient_id, name, device_id|null, last_reading: Reading(out)|null}``."""
+
+    patient_id: str
+    name: str
+    device_id: str | None
+    last_reading: ReadingOut | None
+
+
+class AuditEntryOut(BaseModel):
+    """AuditEntry: ``{id, timestamp, actor, role, action, resource, outcome, detail}``."""
+
+    id: int
+    timestamp: datetime
+    actor: str
+    role: RoleName | None
+    action: str
+    resource: str
+    outcome: Literal["OK", "DENIED", "FAILED"]
+    detail: str
