@@ -25,3 +25,6 @@ dist-ssr
 
 # Vitest JUnit output (CI artifact)
 vitest-report.xml
+
+# Vitest coverage output (CI artifact)
+coverage/
