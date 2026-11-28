@@ -131,12 +131,14 @@ class VitalThresholds:
 
 
 def _default_hr() -> VitalThresholds:
-    return VitalThresholds(non_critical=Limit(low=50, high=120), critical=Limit(low=40, high=150))
+    # D-01 (Sprint 3): critical low 41, so HR <= 40 alarms HIGH like NEWS2 (3 points).
+    return VitalThresholds(non_critical=Limit(low=50, high=120), critical=Limit(low=41, high=150))
 
 
 def _default_sys_bp() -> VitalThresholds:
     # No critical bypass for blood pressure in v1 (see threshold rationale).
-    return VitalThresholds(non_critical=Limit(low=90, high=180))
+    # D-01 (Sprint 3): non-critical low 91, so systolic <= 90 is a violation like NEWS2.
+    return VitalThresholds(non_critical=Limit(low=91, high=180))
 
 
 def _default_dia_bp() -> VitalThresholds:

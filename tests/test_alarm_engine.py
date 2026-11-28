@@ -174,11 +174,12 @@ def test_blood_pressure_has_no_critical_bypass_in_v1():
 # Boundary rule: equal to a limit is normal, strictly beyond is a violation
 # ---------------------------------------------------------------------------
 
+# D-01 (Sprint 3): systolic non-critical low is 91, so 91 is normal and 90 a violation.
 NON_CRITICAL_LIMITS = [
     ("spo2", 92, 91),
     ("hr", 50, 49),
     ("hr", 120, 121),
-    ("sys_bp", 90, 89),
+    ("sys_bp", 91, 90),
     ("sys_bp", 180, 181),
 ]
 
@@ -193,7 +194,8 @@ def test_non_critical_boundaries(vital, at_limit, beyond):
     assert [(e.vital, e.priority) for per in events for e in per] == [(Vital(vital), Priority.MEDIUM)]
 
 
-CRITICAL_LIMITS = [("spo2", 85, 84), ("hr", 40, 39), ("hr", 150, 151)]
+# D-01 (Sprint 3): HR critical low is 41, so 41 is not critical and 40 gives HIGH.
+CRITICAL_LIMITS = [("spo2", 85, 84), ("hr", 41, 40), ("hr", 150, 151)]
 
 
 @pytest.mark.parametrize(("vital", "at_limit", "beyond"), CRITICAL_LIMITS)
