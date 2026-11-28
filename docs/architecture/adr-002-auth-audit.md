@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | **Accepted** (Sprint 3, 28.11.2026) |
+| Status | **Accepted** (Sprint 3, 28.11.2026; section 5 added after review on 28.11.2026) |
 | Decided by | Bahadır Duran (Backend & Security Developer); team decision D-05; reviewed in the PLN-10 pull request (reviewer: Ege Arıcan) |
 | Issues | PLN-10; closes the remaining part of PLN-08 (#8, `pytest-cov` pin, RSK-18) |
 | Requirements / risks | REQ-008 (login, lockout), REQ-009 (roles), REQ-011 (audit log), REQ-012 (`AUTH_FAILURE` hazard events), REQ-013 (Admin-only pairing) · RISK-006 (unauthorised access), RISK-007 (health-data leak) |
@@ -50,6 +50,14 @@ Until Sprint 2 every endpoint was open. REQ-008/009/011 require logins, the role
   2. **Hash chain:** `entry_hash = SHA-256(prev_hash + canonical JSON of the entry)`, first `prev_hash` = 64 zeros. `verify_chain()` recomputes it and reports the first broken entry, which also detects edits made with the triggers dropped (e.g. directly in the database file).
 - Appends are serialised (process lock + PostgreSQL advisory lock), otherwise two parallel requests could chain to the same predecessor.
 - `detail` texts contain only rule names, counts and IDs — never vital values, patient names or passwords (A6.2, KVKK). Patient IDs are pseudonymous ward numbers.
+
+### 5. Tokens in server logs (added after review, 28.11.2026)
+
+- **Problem:** the A6.3 contract sends the token as a query parameter, `WS /ws/alarms?token=<jwt>`, because the browser WebSocket API cannot set an `Authorization` header. uvicorn 0.54 writes the path **with the query string** to its log for every WebSocket handshake (`'%s - "WebSocket %s" [accepted]'`, `... 403` and other close codes, logger `uvicorn.error`) and for every HTTP request (logger `uvicorn.access`). Whoever can read the server log (`docker compose logs`, a log file) could reuse a nurse's token for up to 8 h — acknowledge alarms, read patient data (RISK-006, RISK-007, KVKK). Our own code never logs tokens (audit entries use the path without the query string). Found by Ege in the review of PR #15.
+- **Decision (Sprint 3): mask the token in the log.** `app.auth.log_redaction.TokenRedactingFilter` replaces the value of every `token=` / `access_token=` query parameter by `*`; `create_app()` attaches it to **both** `uvicorn.error` (WebSocket lines) and `uvicorn.access` (HTTP lines). uvicorn configures logging before it imports the app, so the filter stays in place. The filter masks the string arguments **in place**: uvicorn's `AccessFormatter` unpacks exactly five `record.args`; replacing the record by its rendered text with empty `args` (first idea) made every HTTP access line fail with `ValueError` — found only with a real uvicorn process, because `TestClient` does not run uvicorn.
+- **Contract unchanged:** `?token=` stays; no change for the dashboard or `tests/test_rbac.py`.
+- **Residual risk:** the token is still in the URL, so any other component that logs URLs (a reverse proxy in front of the API, browser history on a shared ward PC) needs the same masking. New risk proposed for the register (ISO 14971 §7.5, risk created by the WebSocket push design): **RISK-014** "JWT in the WebSocket URL is written to a server log and reused" — owner Ege.
+- **Stronger alternative for R4 (not decided):** keep tokens out of URLs completely: `POST /ws/ticket` (Bearer header, Doctor/Nurse) returns a single-use ticket valid for 30 s, the WebSocket connects with `?ticket=`; a logged ticket is already used and expired. This changes the A6.3 contract for everybody (new endpoint + matrix row: Bahadır; ticket check in the WebSocket: Ege; ticket request before connecting: Mert; contract: Barış), so it is left for the R4 discussion after the feature freeze.
 
 ## Consequences
 
