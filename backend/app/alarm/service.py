@@ -10,7 +10,10 @@
 3. wraps the app lifespan: at start-up it reloads open alarms and threshold
    overrides (REQ-024) and registers every paired patient for data-loss
    detection; then it runs the **1 Hz tick** (``check_data_loss`` and
-   ``check_escalation``) as a background task.
+   ``check_escalation``) as a background task;
+4. registers the routers of A6.3: alarms, acknowledgement, thresholds,
+   ``WS /ws/alarms`` (``app.alarm.router``) and ``GET /hazards``
+   (``app.hazard.router``).
 
 Time: data loss and escalation are measured with the **server clock**
 (``self.clock``), not with the device timestamps. A device whose clock is
@@ -313,4 +316,11 @@ def install_alarm_service(app: FastAPI, sink_override: Callable | None = None) -
                 service.broadcaster.bind(None)
 
     app.router.lifespan_context = lifespan
+
+    # Routers of A6.3 (imported here: they depend on ARC-005 / ARC-006).
+    from app.alarm.router import router as alarm_router
+    from app.hazard.router import router as hazard_router
+
+    app.include_router(alarm_router)
+    app.include_router(hazard_router)
     return service
