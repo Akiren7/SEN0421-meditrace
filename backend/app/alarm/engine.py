@@ -1,25 +1,20 @@
 """Alarm Engine core (ARC-003) - IEEE 1012 integrity level 3.
 
-Pure Python, independent of FastAPI and the database, so that Ingestion &
-Validation (ARC-002) can call it directly in Sprint 3:
+Pure Python, independent of FastAPI and the database. Time is always passed
+in, so the engine is deterministic:
 
-* ``process(reading)`` for every reading that passed the REQ-002 / REQ-013
-  checks, in timestamp order per patient;
-* ``check_data_loss(now)`` periodically (planned: once per second).
+* ``process(reading, received_at)`` for every reading that passed the REQ-002 /
+  REQ-013 checks, in timestamp order per patient;
+* ``check_data_loss(now)`` once per second (scheduler in ``service.py``);
+* ``register_patient(patient_id, now)`` at device pairing, so data loss is
+  also detected before the first reading arrives (REQ-003).
 
 The engine keeps a small in-memory state per patient and per vital so that an
 alarm is raised once per episode and not re-raised every second. It is not
-thread-safe; Sprint 3 calls it from a single event loop.
+thread-safe; ``service.py`` serialises all calls with a lock.
 
-Sprint 3 hooks (not implemented now, see docs/risk/risk-register.md):
-
-* REQ-007 / RCM-005: ``acknowledge(...)``; persisted ``Alarm`` records with
-  ``state`` ACTIVE -> ACKNOWLEDGED -> RESOLVED. A HIGH alarm must then stay
-  active until acknowledged even if the condition clears.
-* RCM-005b: ``check_escalation(now)`` re-alerts a HIGH alarm that is still
-  unacknowledged after 60 s (decision recorded in the risk register).
-* REQ-003 / REQ-013: register a patient at device pairing so data loss is
-  also detected before the first reading arrives.
+The alarm life cycle (ACTIVE -> ACKNOWLEDGED -> RESOLVED, REQ-007) and the
+RCM-005b escalation (REQ-025) live in ``lifecycle.py`` on top of this engine.
 """
 from __future__ import annotations
 
@@ -60,9 +55,15 @@ class _VitalState:
 
 @dataclass
 class _PatientState:
-    """Everything the engine remembers about one patient."""
+    """Everything the engine remembers about one patient.
 
-    last_reading: VitalReading
+    ``last_seen`` is the server time of the last reading (or of the
+    registration) and drives the data-loss check; ``last_reading`` is the
+    reference of the RCM-002b rate-of-change check.
+    """
+
+    last_seen: datetime
+    last_reading: VitalReading | None = None
     data_loss_raised: bool = False
     vitals: dict[Vital, _VitalState] = field(
         default_factory=lambda: {vital: _VitalState() for vital in Vital}
@@ -115,18 +116,38 @@ class AlarmEngine:
     # Readings
     # ------------------------------------------------------------------
 
+    # Implements REQ-003
+    # Controls RISK-001
+    def register_patient(self, patient_id: str, now: datetime) -> None:
+        """Start data-loss monitoring of a patient before the first reading.
+
+        Called at device pairing and at start-up for every paired patient. A
+        patient that is already known keeps its state (re-pairing does not
+        reset a running silence).
+        """
+        require_utc_aware(now, "now")
+        if patient_id not in self._patients:
+            self._patients[patient_id] = _PatientState(last_seen=now)
+
     # Implements REQ-015, REQ-005
     # Controls RISK-005, RISK-009, RISK-002
-    def process(self, reading: VitalReading) -> list[AlarmEvent]:
-        """Evaluate one validated reading and return the new alarm events."""
+    def process(self, reading: VitalReading, received_at: datetime | None = None) -> list[AlarmEvent]:
+        """Evaluate one validated reading and return the new alarm events.
+
+        ``received_at`` is the server time of arrival. The data-loss check
+        uses it (default: the reading's own timestamp), so a device clock that
+        is behind or ahead cannot cause false or missed data-loss alarms.
+        """
+        if received_at is not None:
+            require_utc_aware(received_at, "received_at")
+        seen = received_at or reading.timestamp
         state = self._patients.get(reading.patient_id)
         if state is None:
-            state = _PatientState(last_reading=reading)
+            state = _PatientState(last_seen=seen)
             self._patients[reading.patient_id] = state
-            previous = None
-        else:
-            previous = state.last_reading
-            state.last_reading = reading
+        previous = state.last_reading
+        state.last_reading = reading
+        state.last_seen = seen
         state.data_loss_raised = False  # data has returned (REQ-003)
 
         thresholds = self.thresholds_for(reading.patient_id)
@@ -231,7 +252,7 @@ class AlarmEngine:
         for patient_id, state in self._patients.items():
             if state.data_loss_raised:
                 continue
-            if now - state.last_reading.timestamp >= self._data_loss_timeout:
+            if now - state.last_seen >= self._data_loss_timeout:
                 events.append(
                     AlarmEvent(
                         patient_id=patient_id,
@@ -259,6 +280,28 @@ class AlarmEngine:
         """True while a DATA_LOSS alarm is raised for the patient."""
         state = self._patients.get(patient_id)
         return state is not None and state.data_loss_raised
+
+    # ------------------------------------------------------------------
+    # Restart (REQ-024)
+    # ------------------------------------------------------------------
+
+    # Implements REQ-024
+    # Controls RISK-001, RISK-005
+    def restore_episode(self, patient_id: str, vital: Vital, priority: Priority, now: datetime) -> None:
+        """Mark an alarm episode as already raised (alarm reloaded after a restart).
+
+        Without this, the reloaded alarm would be raised a second time by the
+        next violating readings. The patient is registered for data loss.
+        """
+        self.register_patient(patient_id, now)
+        self._patients[patient_id].vitals[vital].raised = priority
+
+    # Implements REQ-024
+    # Controls RISK-001
+    def restore_data_loss(self, patient_id: str, now: datetime) -> None:
+        """Mark a DATA_LOSS alarm as already raised (reloaded after a restart)."""
+        self.register_patient(patient_id, now)
+        self._patients[patient_id].data_loss_raised = True
 
     @staticmethod
     def _event(
