@@ -1,4 +1,4 @@
-import type { Alarm, AlarmPriority, User } from '../types'
+import type { Alarm, AlarmPriority, CurrentUser } from '../types'
 import { VITAL_LABEL, VITAL_UNIT } from './thresholds'
 
 /** IEC 60601-1-8 priority order: HIGH before MEDIUM before LOW. */
@@ -32,9 +32,9 @@ export function hasActiveHigh(alarms: readonly Alarm[]): boolean {
 /**
  * Acknowledge one ACTIVE alarm: the only way an ACTIVE alarm leaves the active list
  * in the dashboard. Records who acknowledged it and when (UTC).
- * Sprint 3: replaced by POST /alarms/{id}/ack (server records user/time + audit entry).
+ * Mock mode only; live mode uses POST /alarms/{id}/ack (server records user/time + audit entry).
  */
-export function acknowledgeAlarm(alarm: Alarm, user: User, now: Date): Alarm {
+export function acknowledgeAlarm(alarm: Alarm, user: CurrentUser, now: Date): Alarm {
   if (alarm.state !== 'ACTIVE') {
     throw new Error(`Alarm ${alarm.id} is ${alarm.state}, only ACTIVE alarms can be acknowledged`)
   }
