@@ -12,11 +12,27 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # pytest-cov is pinned here until it is added to backend/requirements.txt (PLN-08, Bahadır).
-      - run: pip install -r backend/requirements.txt httpx pytest-cov==7.1.0
-      # Settings (testpaths, pythonpath, -q) come from pytest.ini. --cov-branch also measures
-      # branch coverage (IEEE 1012 integrity level 3 target for ARC-002/ARC-003, test plan §3).
-      - run: pytest --cov=backend/app --cov-branch --cov-report=term --junitxml=report.xml
+      # pytest-cov is pinned in backend/requirements.txt since Sprint 3 (RSK-18 closed).
+      - run: pip install -r backend/requirements.txt httpx
+      # Settings (testpaths, pythonpath, -q) come from pytest.ini. Coverage gate for IEEE 1012
+      # integrity level 2 (all components): at least 60 % in total (test plan §3).
+      - name: pytest with coverage (level 2 gate, >= 60 %)
+        run: pytest --cov=backend/app --cov-branch --cov-report=term --cov-fail-under=60 --junitxml=report.xml
+      # IEEE 1012 integrity level 3: ARC-002 Ingestion & Validation and ARC-003 Alarm Engine.
+      # `coverage report` checks the combined line+branch figure; the second step checks pure
+      # branch coverage (covered branches / all branches) against the same 80 % target.
+      - name: Coverage gate integrity level 3 (ARC-002, ARC-003, >= 80 %)
+        run: |
+          coverage report --include="backend/app/alarm/*,backend/app/ingestion/*" --fail-under=80
+          coverage json --include="backend/app/alarm/*,backend/app/ingestion/*" -o coverage-level3.json
+          python - <<'EOF'
+          import json, sys
+          totals = json.load(open("coverage-level3.json"))["totals"]
+          branches, covered = totals["num_branches"], totals["covered_branches"]
+          percent = 100.0 * covered / branches if branches else 100.0
+          print(f"Level 3 branch coverage (ARC-002/ARC-003): {covered}/{branches} = {percent:.1f} %")
+          sys.exit(0 if percent >= 80.0 else 1)
+          EOF
       # JUnit result for the Compliance Reporter (ARC-009, REQ-016): uploaded even when tests
       # fail, so a FAILING requirement is visible in the traceability matrix (RCM-010).
       - uses: actions/upload-artifact@v4
@@ -26,7 +42,42 @@ jobs:
           path: report.xml
           if-no-files-found: error
 
-  # Dashboard (ARC-008): Vitest + React Testing Library, then a production build.
+  # Same test suite on PostgreSQL 16 (production database): SQLite in the `tests` job does not
+  # check PostgreSQL-only behaviour such as the append-only audit trigger (REQ-011).
+  backend-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # Throw-away CI database; dummy credentials, not a secret.
+          POSTGRES_USER: meditrace
+          POSTGRES_PASSWORD: meditrace-ci
+          POSTGRES_DB: meditrace_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U meditrace -d meditrace_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://meditrace:meditrace-ci@localhost:5432/meditrace_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r backend/requirements.txt httpx
+      # tests/conftest.py uses TEST_DATABASE_URL and drops the schema before every test.
+      - run: pytest --junitxml=report-postgres.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-junit-postgres
+          path: report-postgres.xml
+
+  # Dashboard (ARC-008): Vitest + React Testing Library with coverage, then a production build.
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -40,11 +91,17 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      # Also writes a JUnit file so the Compliance Reporter can read Vitest results later (Sprint 3).
-      - run: npm test -- --run --reporter=default --reporter=junit --outputFile.junit=vitest-report.xml
+      # JUnit file for the Compliance Reporter; coverage gate (lines >= 60 %, level 2) is set in
+      # vite.config.ts (test.coverage.thresholds) and fails this step when not met.
+      - run: npm test -- --run --coverage --reporter=default --reporter=junit --outputFile.junit=vitest-report.xml
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: vitest-junit
           path: frontend/vitest-report.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vitest-coverage
+          path: frontend/coverage/coverage-summary.json
       - run: npm run build
