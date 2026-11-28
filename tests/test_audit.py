@@ -25,8 +25,14 @@ VITALS = {"hr": 133, "sys_bp": 171, "dia_bp": 99, "spo2": 93}
 
 
 def entries(repo, **filters) -> list:
-    repo.rollback()  # end the read transaction: see what the other sessions committed
-    return repo.list_audit_entries(limit=1000, **filters)
+    """Newest first. The read transaction is ended before and after: the test then sees
+    what other sessions committed, and on PostgreSQL holds no lock on audit_log (an open
+    read would block DROP TRIGGER below - found when running against PostgreSQL)."""
+    repo.rollback()
+    try:
+        return repo.list_audit_entries(limit=1000, **filters)
+    finally:
+        repo.rollback()
 
 
 def pair(client, auth_headers, device_id="D1", patient_id="P1", name=SECRET_NAME):
