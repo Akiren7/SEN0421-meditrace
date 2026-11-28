@@ -93,7 +93,7 @@ function recentReadings(p: Profile, now: Date): Reading[] {
     const override = tail[i - (RECENT - tail.length)] ?? {}
     return {
       patient_id: p.patient.id,
-      device_id: p.patient.device_id,
+      device_id: p.patient.device_id ?? '',
       timestamp: iso(now, secondsAgo),
       ...p.base,
       valid: true,
@@ -108,13 +108,14 @@ export function buildMockWard(now: Date = new Date()): MockWard {
   const readings = Object.fromEntries(PROFILES.map((p) => [p.patient.id, recentReadings(p, now)]))
 
   const alarms: Alarm[] = [
-    { id: 'A-1001', patient_id: 'P-006', kind: 'ARTEFACT_SUSPECTED', priority: 'LOW', vital: 'hr', value: 140, timestamp: iso(now, 5), state: 'ACTIVE', risk_id: 'RISK-002' },
-    { id: 'A-1002', patient_id: 'P-004', kind: 'THRESHOLD', priority: 'MEDIUM', vital: 'hr', value: 130, timestamp: iso(now, 3), state: 'ACTIVE', risk_id: 'RISK-005' },
-    { id: 'A-1003', patient_id: 'P-003', kind: 'THRESHOLD', priority: 'HIGH', vital: 'spo2', value: 83, timestamp: iso(now, 1), state: 'ACTIVE', risk_id: 'RISK-009' },
-    { id: 'A-1004', patient_id: 'P-005', kind: 'DATA_LOSS', priority: 'HIGH', vital: null, value: null, timestamp: iso(now, 4), state: 'ACTIVE', risk_id: 'RISK-001' },
+    { id: 'A-1001', patient_id: 'P-006', kind: 'ARTEFACT_SUSPECTED', priority: 'LOW', vital: 'hr', value: 140, timestamp: iso(now, 5), state: 'ACTIVE', risk_id: 'RISK-002', escalated: false, escalated_at: null },
+    { id: 'A-1002', patient_id: 'P-004', kind: 'THRESHOLD', priority: 'MEDIUM', vital: 'hr', value: 130, timestamp: iso(now, 3), state: 'ACTIVE', risk_id: 'RISK-005', escalated: false, escalated_at: null },
+    // Unacknowledged for 75 s → escalated after 60 s (REQ-025, RCM-005b)
+    { id: 'A-1003', patient_id: 'P-003', kind: 'THRESHOLD', priority: 'HIGH', vital: 'spo2', value: 83, timestamp: iso(now, 75), state: 'ACTIVE', risk_id: 'RISK-009', escalated: true, escalated_at: iso(now, 15) },
+    { id: 'A-1004', patient_id: 'P-005', kind: 'DATA_LOSS', priority: 'HIGH', vital: null, value: null, timestamp: iso(now, 4), state: 'ACTIVE', risk_id: 'RISK-001', escalated: false, escalated_at: null },
     {
       id: 'A-0997', patient_id: 'P-001', kind: 'THRESHOLD', priority: 'MEDIUM', vital: 'sys_bp', value: 184,
-      timestamp: iso(now, 2700), state: 'ACKNOWLEDGED', acknowledged_by: 'dr.demo', acknowledged_at: iso(now, 2610), risk_id: 'RISK-005',
+      timestamp: iso(now, 2700), state: 'ACKNOWLEDGED', acknowledged_by: 'dr.demo', acknowledged_at: iso(now, 2610), risk_id: 'RISK-005', escalated: false, escalated_at: null,
     },
   ]
 
