@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 
 from app.audit.log import AuditLog
 from app.audit.router import router as audit_router
+from app.auth.log_redaction import install_token_redaction
 from app.auth.passwords import Passwords, default_password_hasher
 from app.auth.router import router as auth_router
 from app.auth.service import AuthService
@@ -71,6 +72,7 @@ def create_app(
 ) -> FastAPI:
     """Build the FastAPI application (tests pass their own settings, sink and fast hasher)."""
     settings = settings or Settings.from_env()
+    install_token_redaction()  # uvicorn logs WS /ws/alarms?token=<jwt> otherwise (ADR-002 §5)
     database = Database(settings.database_url)
     cipher = FieldCipher(settings.data_key)
     auth_service = AuthService(Passwords(password_hasher or default_password_hasher()))
