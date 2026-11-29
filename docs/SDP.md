@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Document ID | MT-SDP |
-| Version | 1.0 |
-| Date | 2026-11-14 |
+| Version | 1.1 |
+| Date | 2026-11-29 |
 | Author | Barış Bağbekleyen (Project & Standards Lead) |
 | Standard | IEC 62304:2006+A1:2015 §5.1 (software development planning) |
 | Related documents | `docs/SRS.md` (MT-SRS), `docs/risk/` (risk management plan and register), `docs/test/test-plan.md` (test plan), `docs/traceability.md` (generated) |
@@ -56,6 +56,31 @@ Gate rules:
 - **Architecture frozen (end of R2):** after this gate, a change of a component, interface or the shared data contract needs a GitHub issue labelled `requirement` and agreement of the whole team in the weekly meeting.
 - **Features frozen (end of R3):** after this gate only defect fixes, tests and documentation are merged.
 - Work for a later sprint is not built early; a clearly marked hook (comment or stub) is left instead.
+
+### 2.1 Feature-freeze rule (from tag `v0.3`)
+
+After the tag `v0.3` (end of R3, 29 Nov 2026) only the following may be merged into `main`:
+1. **Defect fixes**, each with a "Bug / anomaly" issue and a verifying test (§7);
+2. **R4 verification work**: load (TC-004, TC-018), soak and restart (TC-024), fault injection (TC-019), usability walkthrough (TC-022), laptop measurement (TC-023), turning `(partial)` tests into full verification;
+3. **Documentation and release work**: compliance PDF (REQ-016), residual risk evaluation, release notes, test reports.
+
+A new feature or a changed requirement after `v0.3` needs an SRS version change, a risk review and the agreement of the whole team, recorded in `docs/reviews/`. The feature-freeze review itself is `docs/reviews/r3-feature-freeze.md`.
+
+### 2.2 R3 gate checklist (status at 29 Nov 2026, before the close-out)
+
+| Gate item (R3 plan) | Status | Evidence |
+| --- | --- | --- |
+| [x] Auth & RBAC (ARC-005), lockout, role guards on all endpoints | Done | PR #15 (PLN-10), TC-008, TC-009 |
+| [x] Append-only Audit Log (ARC-006) with triggers and hash chain | Done | PR #15, TC-011 |
+| [x] Alarm Engine wired into ingestion, 1 Hz data-loss scheduler | Done | PR #24 (PLN-09), TC-003 |
+| [x] Persisted alarms, acknowledgement, escalation (REQ-025) | Done | PR #24 (PLN-11), TC-007, TC-025 |
+| [x] Hazard log API and engine hazard events | Done | PR #24 (PLN-14), TC-012 |
+| [x] WebSocket push (server side) | Done | PR #24, TC-004 (partial) |
+| [ ] Dashboard on the real API and live alarms | PR #25 open (PLN-12) | ticked in the close-out after the merge |
+| [ ] CI with PostgreSQL and coverage gates | PR #25 open (PLN-15) | ticked in the close-out after the merge |
+| [ ] Compliance Reporter v1 and compliance workflow | this PR (PLN-13) | `compliance.yml` green on the PR |
+| [x] SRS v2.1 with the Sprint 3 decisions D-01 – D-05 | Done in this PR | `docs/SRS.md` change history |
+| [x] Escalation decision (RCM-005b) | Decided D-03 → REQ-025 | SRS v2.1, risk register §3.2 |
 
 ---
 
@@ -150,7 +175,7 @@ The detailed test plan is maintained by the Frontend & Test Lead in **`docs/test
 
 - **Levels:** unit tests (pytest, Vitest) → API integration tests → system tests (load, soak, fault injection, usability walkthrough).
 - **Naming:** test case TC-xxx verifies REQ-xxx with the same number; every test carries the `TC-xxx / REQ-xxx` tag so the Compliance Reporter can trace it.
-- **Continuous integration:** the GitHub Actions job `tests` runs `pytest -q` on every pull request and on `main`; a PR is merged only with a green CI.
+- **Continuous integration:** the GitHub Actions workflow `ci.yml` (jobs `tests` and `frontend`) runs all tests on every pull request and on `main`; the separate workflow `compliance.yml` (job `compliance`, from Sprint 3) builds the traceability matrix from the real pytest and Vitest results and fails when a Must requirement is FAILING. A PR is merged only with a green CI.
 - **Reviews:** every PR is reviewed by the assigned independent reviewer (§3), who checks CI, tags, file scope and the notes file and leaves at least one real comment.
 - **Integrity levels (IEEE 1012, team decision):**
 
@@ -159,7 +184,7 @@ The detailed test plan is maintained by the Frontend & Test Lead in **`docs/test
 | 3 | ARC-002 Ingestion & Validation, ARC-003 Alarm Engine | Every change needs an **independent PR review** (reviewer not the author); **branch coverage ≥ 80 %**; detailed design (§5.4) |
 | 2 | All other components (ARC-001, ARC-004 – ARC-009) | PR review; **line coverage ≥ 60 %** |
 
-- **Traceability evidence:** `docs/traceability.md`, generated from the SRS, the code tags, the tests and the CI JUnit result. A requirement counts as verified only if its tests passed in a real test run (RCM-010).
+- **Traceability evidence:** `docs/traceability.md`, generated from the SRS, the code tags, the tests and the CI JUnit results. A requirement counts as verified only if its tests passed in a real test run (RCM-010); a requirement verified only by tests tagged `(partial)` is reported as PARTIAL, not as verified.
 
 ---
 
@@ -178,3 +203,4 @@ Software risk management (IEC 62304 §7) follows ISO 14971 and is owned by the R
 | Version | Date | Author | Change |
 | --- | --- | --- | --- |
 | 1.0 | 2026-11-14 | Barış Bağbekleyen | First version (PLN-02, Sprint 2). |
+| 1.1 | 2026-11-29 | Barış Bağbekleyen | R3 gate checklist (§2.2) and feature-freeze rule after `v0.3` (§2.1); compliance workflow and `(partial)` rule in the verification strategy (§8) (PLN-16). |
