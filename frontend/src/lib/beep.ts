@@ -1,16 +1,22 @@
 /**
  * Audible alert for HIGH alarms (REQ-005) with the Web Audio API.
  *
- * Simplified demo pattern: three 880 Hz pulses every 2.5 s while a HIGH alarm is ACTIVE.
+ * Simplified demo pattern: three 880 Hz pulses every 2.5 s while a HIGH alarm is ACTIVE, and
+ * every 1 s once a HIGH alarm is escalated (REQ-025, RCM-005b), until it is acknowledged.
  * This is NOT the IEC 60601-1-8 high-priority melody; the real sound design is a Sprint 4
  * usability item. Browsers only allow audio after a user gesture, so `unlock()` is called
  * from the Sign-in click.
  */
+/** `high`: HIGH alarm active · `escalated`: a HIGH alarm unacknowledged for 60 s (REQ-025). */
+export type SoundPattern = 'high' | 'escalated'
+
 export interface AlarmSound {
   unlock(): void
-  start(): void
+  /** Start (or switch to) a repeating pattern; calling it again with the same pattern is a no-op. */
+  start(pattern?: SoundPattern): void
   stop(): void
   readonly playing: boolean
+  readonly pattern: SoundPattern | null
 }
 
 type AudioContextCtor = new () => AudioContext
@@ -24,11 +30,12 @@ function audioContextCtor(): AudioContextCtor | undefined {
 const PULSES = 3
 const PULSE_S = 0.15
 const GAP_S = 0.1
-const REPEAT_MS = 2500
+const REPEAT_MS: Record<SoundPattern, number> = { high: 2500, escalated: 1000 }
 
 export function createAlarmSound(): AlarmSound {
   let ctx: AudioContext | undefined
   let timer: ReturnType<typeof setInterval> | undefined
+  let current: SoundPattern | null = null
 
   const context = (): AudioContext | undefined => {
     if (!ctx) {
@@ -62,17 +69,23 @@ export function createAlarmSound(): AlarmSound {
     unlock() {
       context()
     },
-    start() {
-      if (timer !== undefined) return
+    start(pattern: SoundPattern = 'high') {
+      if (timer !== undefined && current === pattern) return
+      if (timer !== undefined) clearInterval(timer)
+      current = pattern
       burst()
-      timer = setInterval(burst, REPEAT_MS)
+      timer = setInterval(burst, REPEAT_MS[pattern])
     },
     stop() {
       if (timer !== undefined) clearInterval(timer)
       timer = undefined
+      current = null
     },
     get playing() {
       return timer !== undefined
+    },
+    get pattern() {
+      return current
     },
   }
 }

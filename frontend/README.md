@@ -1,54 +1,63 @@
 # Frontend — Monitoring Dashboard (ARC-008)
 
-React + TypeScript (Vite) dashboard of MediTrace. **Sprint 2 skeleton (PLN-06): runs on mock data only**
-(`src/mock/`); live data via the REST API and `WS /ws/alarms` follows in Sprint 3.
+React + TypeScript (Vite) dashboard of MediTrace. Two data modes behind one interface (`src/data/`):
+
+- **live** (default for `npm run dev`): REST API (`src/api/client.ts`, `src/api/endpoints.ts`) and the alarm
+  WebSocket (`src/api/ws.ts`) of the backend, through the Vite proxy `/api` → `http://localhost:8000` (`ws: true`).
+- **mock** (`npm run dev:mock`, tests): the simulated ward of Sprint 2 (`src/mock/`), no backend needed, demo role switch.
+
 Simulated data only — not for clinical use.
 
 ## Run
 
-Node.js 22 LTS (20.19+ works). From this folder:
+Node.js 22 LTS. From this folder:
 
 ```bash
-npm ci            # install the exact versions from package-lock.json
-npm run dev       # http://localhost:5173
-npm test          # Vitest (watch mode); CI uses: npm test -- --run
-npm run build     # type-check (tsc -b) + production build into dist/
-npm run lint      # oxlint
+npm ci                 # exact versions from package-lock.json
+npm run dev            # live mode, http://localhost:5173 (backend must run on :8000)
+npm run dev:mock       # mock mode, no backend
+npm test               # Vitest (watch); CI: npm test -- --run --coverage
+npm run build          # type-check (tsc -b) + production build into dist/
+npm run lint           # oxlint
 ```
 
-Optional: if the backend runs on port 8000 (`cd backend && uvicorn app.main:app --port 8000`), the
-header badge shows `Backend: online` (the dev server forwards `/api/*` to it, see `vite.config.ts`).
-Without the backend the dashboard works unchanged and the badge says `offline (mock data)`.
+Live stack (repository root, see `backend/README.md`): `cd backend && uvicorn app.main:app --reload` with
+`DEMO_USERS=1` and a `DEMO_PASSWORD` of your choice (never commit it), then `python simulator/simulator.py --patients 5`
+with `SIM_PASSWORD` set to the same value. Sign in as `nurse`, `doctor`, `admin` or `auditor`.
 
 ## Screens
 
-| Route | Screen | Roles (A6 matrix) | Requirements |
-| --- | --- | --- | --- |
-| `/login` | Static demo login with role switch (no real authentication until ARC-005, Sprint 3) | all | REQ-009 (demo only) |
-| `/patients` | Ward overview: one card per patient (HR, BP, SpO₂, status, time since last reading) | Doctor, Nurse | REQ-002, REQ-003, REQ-015 (display) |
-| `/patients/:id` | Patient detail: latest values, alarms, 24-h charts (HR, BP, SpO₂) | Doctor, Nurse | REQ-014, REQ-023 |
-| `/alarms` | Alarm screen: active alarms HIGH → MEDIUM → LOW, acknowledged alarms | Doctor, Nurse | REQ-005, REQ-007, REQ-022 |
-| `/admin` | Device pairing (read-only mock) + role matrix | Admin | REQ-013 (display) |
-| `/logs` | Hazard log (mock), audit log placeholder | Doctor, Auditor | REQ-012 (display) |
+| Route | Screen | Roles (A6.7) | API (A6.3) | Requirements |
+| --- | --- | --- | --- | --- |
+| `/login` | Sign-in; 401 / 423 messages | all | `POST /auth/login` | REQ-008 |
+| `/patients` | Ward overview, refreshed every 5 s | Doctor, Nurse | `GET /patients`, `WS /ws/alarms` | REQ-002/003/015 (display), REQ-004 |
+| `/patients/:id` | Patient detail (lazy route): values, alarms, thresholds, 24-h charts | Doctor, Nurse (edit: Doctor) | `GET /patients/{id}/readings`, `GET/PUT /patients/{id}/thresholds` | REQ-006, REQ-014, REQ-023 |
+| `/alarms` | Active (HIGH → LOW) and acknowledged alarms | Doctor, Nurse | `WS /ws/alarms`, `POST /alarms/{id}/ack`, `GET /alarms` (after 409) | REQ-005/007/022/025 |
+| `/admin` | Device pairing, role matrix | Admin | `POST /devices/pair` | REQ-013 |
+| `/logs` | Audit log (Auditor), hazard log (Doctor, Auditor) | Doctor, Auditor | `GET /audit`, `GET /hazards` | REQ-011, REQ-012 |
 
-The red HIGH-alarm banner with the audible alert and its own *Acknowledge* buttons is shown on every
-clinical screen. Screenshots and a description of each screen: `docs/test/ui-wireframes.md`.
+On every clinical screen: HIGH-alarm banner with 2-click acknowledgement, ESCALATED mark (REQ-025), connection-lost
+banner after 5 s without the alarm WebSocket (RISK-003). Any 401 (and WebSocket close 4401) returns to the login screen.
+Screenshots and details: `docs/test/ui-wireframes.md`.
 
 ## Structure
 
 ```text
 src/
-  types.ts            shared data contract (Reading, Alarm, HazardEvent, roles) — same field names as the backend
-  lib/                pure logic: thresholds, status, alarms (sort/acknowledge), chart window, downsampling,
-                      permissions (A6 matrix), Web Audio beep, performance timing
-  mock/               simulated ward and 24-h history (replaced by API calls in Sprint 3)
-  state/              React context: session (user/role) and ward (alarms, mute)
-  components/ pages/  UI
-  **/*.test.ts(x)     Vitest + React Testing Library tests, named "TC-xxx / REQ-xxx: …"
+  types.ts            shared data contract (A6.2): Reading, Alarm (+escalated), HazardEvent, PatientSummary,
+                      AuditEntry, User, Thresholds — same field names as the backend
+  api/                fetch client (bearer token, errors, 401 → logout, server clock), endpoints, alarm WebSocket
+  data/               DataSource interface; live (API) and mock implementations
+  lib/                pure logic: thresholds (D-01), status, alarms, chart window, downsampling, permissions,
+                      Web Audio beep, performance timing, messages
+  mock/               simulated ward and 24-h history (mock mode)
+  state/              React context: session (token, user), ward (patients, alarms, connection, acknowledgement)
+  components/ pages/  UI (PatientDetailPage is lazy-loaded)
+  **/*.test.ts(x)     Vitest + React Testing Library; live-mode tests use src/test/fakes.ts (fetch + WebSocket)
 ```
 
-Traceability tags: tests start with `TC-xxx / REQ-xxx:`; implementing source carries `// Implements REQ-xxx`
-(and `// Controls RISK-xxx`). See `docs/test/test-plan.md` §4.
+Traceability tags: `TC-xxx / REQ-xxx (partial):` for UI-only checks (A8.3); source `// Implements REQ-xxx`.
+See `docs/test/test-plan.md` §4.
 
 ## SOUP list (IEC 62304 §8.1.2)
 
@@ -74,6 +83,7 @@ dependency tree and CI installs it with `npm ci`.
 | @types/react, @types/react-dom | 19.3.0 | React type definitions |
 | @types/node | 24.19.2 | Node type definitions for `vite.config.ts` |
 | vitest | 5.1.0 | Test runner (`npm test`) |
+| @vitest/coverage-v8 | 5.1.0 | Test coverage (V8), CI gate lines ≥ 60 % (added Sprint 3, PLN-15) |
 | jsdom | 31.0.1 | Browser-like DOM for tests |
 | @testing-library/react | 16.3.3 | Rendering components in tests |
 | @testing-library/dom | 10.4.2 | DOM queries (peer of @testing-library/react) |
@@ -81,6 +91,5 @@ dependency tree and CI installs it with `npm ci`.
 | @testing-library/jest-dom | 7.0.1 | DOM assertions (`toBeInTheDocument`, …) |
 | oxlint | 1.90.0 | Linter |
 
-Known anomalies / notes: the production bundle is ~650 kB (mostly recharts) and Vite prints a
-chunk-size warning; code splitting of the patient-detail route is planned for Sprint 3 if REQ-023
-measurements require it.
+Known anomalies / notes: since Sprint 3 the patient-detail route is lazy-loaded, so the initial bundle is ~300 kB and
+recharts (~390 kB) loads only with the detail screen; the Vite chunk-size warning of Sprint 2 is gone.

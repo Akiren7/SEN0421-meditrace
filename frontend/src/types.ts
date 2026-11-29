@@ -27,6 +27,7 @@ export type AlarmPriority = 'HIGH' | 'MEDIUM' | 'LOW'
 export type AlarmState = 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED'
 
 export interface Alarm {
+  /** UUID string (Sprint 3 API). */
   id: string
   patient_id: string
   kind: AlarmKind
@@ -40,6 +41,9 @@ export interface Alarm {
   acknowledged_at?: string | null
   /** RISK-001 data loss · RISK-002 artefact · RISK-005 smart validation · RISK-009 critical bypass */
   risk_id: string
+  /** REQ-025 / RCM-005b: a HIGH alarm still ACTIVE 60 s after it was raised (once per alarm). */
+  escalated: boolean
+  escalated_at: string | null
 }
 
 export type HazardEventType =
@@ -50,7 +54,7 @@ export type HazardEventType =
   | 'AUTH_FAILURE'
 
 export interface HazardEvent {
-  id: string
+  id: string | number
   timestamp: string
   patient_id: string | null
   device_id: string | null
@@ -68,22 +72,68 @@ export const HAZARD_RISK: Record<HazardEventType, string> = {
   AUTH_FAILURE: 'RISK-006',
 }
 
-/** Roles of REQ-009. Real authentication (ARC-005) arrives in Sprint 3. */
+/** Roles of REQ-009, enforced server-side by ARC-005 (Sprint 3). */
 export type Role = 'Admin' | 'Doctor' | 'Nurse' | 'Auditor'
 
 export const ROLES: readonly Role[] = ['Doctor', 'Nurse', 'Admin', 'Auditor']
 
-export interface User {
+/** The signed-in user (`GET /auth/me`). */
+export interface CurrentUser {
   username: string
   role: Role
 }
 
-/** Dashboard-only view model: a bed in the ward with its paired device. */
+/** User (token response of `POST /auth/login`). */
+export interface User extends CurrentUser {
+  access_token: string
+  token_type: 'bearer'
+  /** Seconds until the token expires. */
+  expires_in: number
+}
+
+/** PatientSummary — `GET /patients`. */
+export interface PatientSummary {
+  patient_id: string
+  name: string
+  device_id: string | null
+  last_reading: Reading | null
+}
+
+export type AuditOutcome = 'OK' | 'DENIED' | 'FAILED'
+
+/** AuditEntry — `GET /audit` (Auditor only). */
+export interface AuditEntry {
+  id: string | number
+  timestamp: string
+  actor: string
+  role: Role | null
+  action: string
+  resource: string
+  outcome: AuditOutcome
+  detail: string
+}
+
+/** One limit pair; a missing/null `low` or `high` means "no limit on that side". */
+export interface Limit {
+  low?: number | null
+  high?: number | null
+}
+
+export interface VitalThresholds {
+  non_critical: Limit
+  critical: Limit
+}
+
+/** Thresholds JSON (A6.6) — `GET/PUT /patients/{id}/thresholds`. */
+export type Thresholds = Record<Vital, VitalThresholds>
+
+/** Dashboard view model of one patient (built from PatientSummary or the mock ward). */
 export interface Patient {
   id: string
   display_name: string
-  bed: string
-  device_id: string
+  /** Bed label: only the mock ward has one; live data shows the patient ID instead. */
+  bed?: string
+  device_id: string | null
 }
 
 /** Status shown on a patient card (derived in lib/status.ts). */

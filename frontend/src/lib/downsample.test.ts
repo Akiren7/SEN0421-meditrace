@@ -11,7 +11,7 @@ function series(n: number, f: (i: number) => number): Point[] {
 }
 
 describe('24-h chart downsampling', () => {
-  it('TC-023 / REQ-023: 86 400 points are reduced to ≤ 1 000 points that keep the min and max of every bucket', () => {
+  it('TC-023 / REQ-023 (partial): 86 400 points are reduced to ≤ 1 000 points that keep the min and max of every bucket', () => {
     // Noisy signal with a single 3-second spike and a single 2-second dip.
     const points = series(DAY_SECONDS, (i) => 70 + ((i * 7919) % 13) - 6 + (i >= 40_000 && i < 40_003 ? 90 : 0) - (i >= 70_000 && i < 70_002 ? 40 : 0))
     const out = downsampleMinMax(points)
@@ -32,7 +32,7 @@ describe('24-h chart downsampling', () => {
     expect(out.every((p, i) => i === 0 || p.t > out[i - 1].t)).toBe(true)
   })
 
-  it('TC-023 / REQ-023: preparing one patient’s 24-h chart data (86 400 readings, 4 vitals) takes well under 2 s', () => {
+  it('TC-023 / REQ-023 (partial): preparing one patient’s 24-h chart data (86 400 readings, 4 vitals) takes well under 2 s', () => {
     const ward = buildMockWard(END)
     const started = performance.now()
     const history = generateReadings('P-003', 'DEV-003', { hr: 96, sys_bp: 118, dia_bp: 72, spo2: 94 }, END, ward.readings['P-003'])

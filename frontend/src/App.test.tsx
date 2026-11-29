@@ -14,7 +14,7 @@ describe('login (demo, no real auth)', () => {
     const { sound } = renderApp({ route: '/login' })
     await user.click(screen.getByRole('radio', { name: 'Doctor' }))
     await user.click(screen.getByRole('button', { name: 'Sign in as Doctor' }))
-    expect(screen.getByRole('heading', { name: 'Ward overview' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ward overview' })).toBeInTheDocument()
     expect(screen.getByTestId('user-chip')).toHaveTextContent('dr.demo · Doctor')
     expect(sound.unlock).toHaveBeenCalled()
   })
@@ -42,9 +42,10 @@ describe('ward overview', () => {
 })
 
 describe('patient detail', () => {
-  it('shows latest values and the downsampled 24-h chart for HR and SpO₂', () => {
+  it('shows latest values and the downsampled 24-h chart for HR, BP and SpO₂ (lazy-loaded route)', async () => {
     renderApp({ route: '/patients/P-003', user: NURSE })
-    expect(screen.getByRole('heading', { name: /Bed 3/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /Bed 3/ })).toBeInTheDocument()
+    expect(await screen.findByTestId('chart-stats')).toBeInTheDocument()
     expect(screen.getByLabelText('Heart rate last 24 hours')).toBeInTheDocument()
     expect(screen.getByLabelText('Blood pressure last 24 hours')).toBeInTheDocument()
     expect(screen.getByLabelText('SpO₂ last 24 hours')).toBeInTheDocument()
@@ -53,13 +54,14 @@ describe('patient detail', () => {
 })
 
 describe('role permission matrix (A6) in the UI', () => {
-  it('Doctor sees "Edit thresholds", Nurse does not; both can acknowledge', () => {
+  it('Doctor sees "Edit thresholds", Nurse does not; both can acknowledge', async () => {
     const doctor = renderApp({ route: '/patients/P-003', user: DOCTOR })
-    expect(screen.getByRole('button', { name: /Edit thresholds/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Edit thresholds/ })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Acknowledge' }).length).toBeGreaterThan(0)
     doctor.unmount()
 
     renderApp({ route: '/patients/P-003', user: NURSE })
+    expect(await screen.findByTestId('thresholds-panel')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Edit thresholds/ })).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Acknowledge' }).length).toBeGreaterThan(0)
   })
@@ -75,14 +77,15 @@ describe('role permission matrix (A6) in the UI', () => {
     expect(sound.start).not.toHaveBeenCalled()
   })
 
-  it('Admin gets the device pairing screen; Auditor gets the hazard and audit log; Nurse may not open the logs', () => {
+  it('Admin gets the device pairing screen; Auditor gets the hazard and audit log; Nurse may not open the logs', async () => {
     const admin = renderApp({ route: '/', user: ADMIN })
     expect(screen.getByRole('heading', { name: 'Devices & users' })).toBeInTheDocument()
     admin.unmount()
 
     const auditor = renderApp({ route: '/', user: AUDITOR })
-    expect(screen.getByTestId('hazard-log')).toHaveTextContent('UNPAIRED_DEVICE')
+    expect(await screen.findByTestId('hazard-log')).toHaveTextContent('UNPAIRED_DEVICE')
     expect(screen.getByRole('heading', { name: /Audit log/ })).toBeInTheDocument()
+    expect(await screen.findByTestId('audit-log')).toHaveTextContent('alarm.ack')
     auditor.unmount()
 
     renderApp({ route: '/logs', user: NURSE })

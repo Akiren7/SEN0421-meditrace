@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { RequirePermission } from './components/RequirePermission'
@@ -5,9 +6,11 @@ import { homePath } from './lib/permissions'
 import { AdminPage, LogsPage } from './pages/AdminLogsPages'
 import { AlarmsPage } from './pages/AlarmsPage'
 import { LoginPage } from './pages/LoginPage'
-import { PatientDetailPage } from './pages/PatientDetailPage'
 import { PatientListPage } from './pages/PatientListPage'
 import { useSession } from './state/contexts'
+
+// Lazy route (REQ-023): recharts is loaded only when a patient detail screen is opened.
+const PatientDetailPage = lazy(() => import('./pages/PatientDetailPage'))
 
 function Home() {
   const { user } = useSession()
@@ -32,7 +35,9 @@ export function App() {
           path="/patients/:patientId"
           element={
             <RequirePermission action="view_patients">
-              <PatientDetailPage />
+              <Suspense fallback={<p className="muted">Loading patient…</p>}>
+                <PatientDetailPage />
+              </Suspense>
             </RequirePermission>
           }
         />

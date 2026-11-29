@@ -7,7 +7,7 @@ const activeRows = () => within(screen.getByTestId('active-alarms')).getAllByTes
 const row = (id: string) => document.querySelector<HTMLElement>(`[data-alarm-id="${id}"]`)!
 
 describe('alarm screen', () => {
-  it('TC-005 / REQ-005: active alarms are listed HIGH → MEDIUM → LOW and a HIGH alarm shows the red banner and plays the sound', () => {
+  it('TC-005 / REQ-005 (partial): active alarms are listed HIGH → MEDIUM → LOW and a HIGH alarm shows the red banner and plays the sound', () => {
     const { sound } = renderApp({ route: '/alarms', user: NURSE })
 
     const priorities = activeRows().map((r) => within(r).getByText(/^(HIGH|MEDIUM|LOW)$/).textContent)
@@ -19,7 +19,7 @@ describe('alarm screen', () => {
     expect(sound.start).toHaveBeenCalled()
   })
 
-  it('TC-005 / REQ-005: muting (demo toggle) stops the sound but keeps the visual banner', async () => {
+  it('TC-005 / REQ-005 (partial): muting (demo toggle) stops the sound but keeps the visual banner', async () => {
     const user = userEvent.setup()
     const { sound } = renderApp({ route: '/alarms', user: NURSE })
     expect(sound.playing).toBe(true)
@@ -28,7 +28,7 @@ describe('alarm screen', () => {
     expect(screen.getByTestId('high-alarm-banner')).toBeInTheDocument()
   })
 
-  it('TC-007 / REQ-007: a HIGH alarm stays active until acknowledged; acknowledging records user and time', async () => {
+  it('TC-007 / REQ-007 (partial): a HIGH alarm stays active until acknowledged; acknowledging records user and time', async () => {
     const user = userEvent.setup()
     renderApp({ route: '/alarms', user: NURSE })
     const high = row('A-1003') // Bed 3, SpO₂ 83 (critical)
@@ -60,7 +60,7 @@ describe('alarm screen', () => {
     expect(within(acked).getByTestId('ack-info')).toHaveTextContent('Acknowledged by nurse.demo at 09:31:00 UTC')
   })
 
-  it('TC-022 / REQ-022: starting from the patient list, a HIGH alarm is acknowledged with at most 2 clicks', async () => {
+  it('TC-022 / REQ-022 (partial): starting from the patient list, a HIGH alarm is acknowledged with at most 2 clicks', async () => {
     const user = userEvent.setup()
     renderApp({ route: '/patients', user: NURSE })
     let clicks = 0
@@ -81,7 +81,7 @@ describe('alarm screen', () => {
     expect(row('A-1003')).toHaveTextContent('Acknowledged by nurse.demo at 09:31:00 UTC')
   })
 
-  it('TC-022 / REQ-022: on the alarm screen any active alarm is acknowledged with 2 clicks', async () => {
+  it('TC-022 / REQ-022 (partial): on the alarm screen any active alarm is acknowledged with 2 clicks', async () => {
     const user = userEvent.setup()
     renderApp({ route: '/alarms', user: DOCTOR })
     await user.click(within(row('A-1002')).getByRole('button', { name: 'Acknowledge' }))
@@ -90,7 +90,7 @@ describe('alarm screen', () => {
     expect(row('A-1002')).toHaveTextContent('Acknowledged by dr.demo')
   })
 
-  it('TC-007 / REQ-007: the banner and the sound stop only after every HIGH alarm is acknowledged', async () => {
+  it('TC-007 / REQ-007 (partial): the banner and the sound stop only after every HIGH alarm is acknowledged', async () => {
     const user = userEvent.setup()
     const { sound } = renderApp({ route: '/alarms', user: NURSE })
     for (const id of ['A-1003', 'A-1004']) {

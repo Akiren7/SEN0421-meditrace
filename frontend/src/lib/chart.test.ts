@@ -25,7 +25,7 @@ function seed30h(): Reading[] {
 }
 
 describe('24-h trend chart data', () => {
-  it('TC-014 / REQ-014: with 30 h of readings, exactly the valid readings in [now − 24 h, now] are charted, in time order', () => {
+  it('TC-014 / REQ-014 (partial): with 30 h of readings, exactly the valid readings in [now − 24 h, now] are charted, in time order', () => {
     const readings = seed30h()
     const window = last24h(readings, NOW)
     const expected = readings.filter((r) => r.valid && Date.parse(r.timestamp) >= NOW.getTime() - WINDOW_MS && Date.parse(r.timestamp) <= NOW.getTime())
@@ -41,7 +41,7 @@ describe('24-h trend chart data', () => {
     expect(window.some((r) => r.timestamp === new Date(NOW.getTime() - WINDOW_MS - 120_000).toISOString())).toBe(false)
   })
 
-  it('TC-014 / REQ-014: HR, systolic BP, diastolic BP and SpO₂ series are produced and no invalid value is plotted', () => {
+  it('TC-014 / REQ-014 (partial): HR, systolic BP, diastolic BP and SpO₂ series are produced and no invalid value is plotted', () => {
     const readings = seed30h()
     const chart = prepareChartData(readings, NOW)
     const valid = last24h(readings, NOW)
@@ -54,7 +54,7 @@ describe('24-h trend chart data', () => {
     expect(chart.series.dia_bp.map((p) => p.v)).toEqual(valid.map((r) => r.dia_bp))
   })
 
-  it('TC-014 / REQ-014: the mock history covers 24 h at 1 Hz and ends with the newest card reading', () => {
+  it('TC-014 / REQ-014 (partial): the mock history covers 24 h at 1 Hz and ends with the newest card reading', () => {
     const ward = buildMockWard(NOW)
     const recent = ward.readings['P-003']
     const last = recent.filter((r) => r.valid).at(-1)!
