@@ -1,12 +1,20 @@
-"""Compliance Reporter v0 (ARC-009) — generates the REQ traceability matrix.
+"""Compliance Reporter v1 (ARC-009) — generates the REQ traceability matrix.
 
 Usage (from the repository root)::
 
-    pytest -q --junitxml=report.xml                    # optional, gives test results
+    pytest --junitxml=report.xml
+    (cd frontend && npx vitest --run --reporter=junit --outputFile.junit=vitest-report.xml)
     python -m tools.trace.trace [--out docs/traceability.md] [--junit report.xml]
+                                [--vitest-junit frontend/vitest-report.xml] [--fail-on-failing]
 
 Standard library only (no SOUP). The tool runs in CI, never at runtime (design decision 5).
-Exit code is always 0 in v0 so that CI is not broken yet; the summary is printed to stdout.
+
+Exit codes
+----------
+- ``0``  report written (always, unless ``--fail-on-failing`` is given);
+- ``1``  ``--fail-on-failing`` and at least one **Must** requirement is FAILING;
+- ``2``  ``--fail-on-failing`` and the report could not be built (missing SRS or a given
+         result file is missing): without results a failure would be hidden (RCM-010).
 
 Expected input formats
 ----------------------
@@ -23,24 +31,37 @@ Expected input formats
    marks an unused ID (e.g. REQ-021); it is listed but not evaluated.
 2. pytest tests — ``tests/**/*.py``, read with ``ast``: module-level ``test*`` functions
    and ``test*`` methods of ``Test*`` classes. The first docstring line must start with
-   ``TC-xxx / REQ-xxx[, REQ-yyy]:``. Tests without this tag are ignored.
-3. Vitest tests — ``frontend/src/**/*.test.ts(x)``: ``it("TC-xxx / REQ-xxx: ...")`` or
-   ``test(...)``. Their pass/fail status is not in the JUnit file in v0.
+   ``TC-xxx / REQ-xxx[, REQ-yyy][ (partial)]:``. Tests without this tag are ignored.
+3. Vitest tests — ``frontend/src/**/*.test.ts(x)``: ``it("TC-xxx / REQ-xxx[ (partial)]: ...")``
+   or ``test(...)``. Results come from the Vitest JUnit file (``--vitest-junit``), matched by
+   file (``classname``) and test title (``name`` = ``describe > … > title``).
 4. Implementation tags — a comment line ``# Implements REQ-xxx[, REQ-yyy]`` in
    ``backend/**/*.py``, ``simulator/**/*.py`` and ``tools/**/*.py`` (and
    ``// Implements REQ-xxx`` in non-test ``frontend/src/**/*.ts(x)`` files).
-5. Optional JUnit XML from ``pytest --junitxml=report.xml``.
+5. JUnit XML from ``pytest --junitxml`` and from the Vitest JUnit reporter.
+6. Optional risk register (``docs/risk/risk-register.md``): every table row that starts with
+   ``RISK-xxx`` is a known risk, so risks without a linked requirement are visible.
+
+``(partial)`` marks a test that verifies only part of a requirement's acceptance criteria
+(convention A8.3, closes RSK-12): for example a UI-only check of REQ-007 or a short smoke
+check of a performance requirement.
 
 Status of a requirement (first matching rule wins)
 --------------------------------------------------
 - ``NO TEST``          no test references the requirement;
-- ``FAILING``          at least one of its pytest tests failed or errored in the JUnit file;
+- ``FAILING``          at least one of its tests (pytest or Vitest) failed or errored;
 - ``NOT IMPLEMENTED``  tests exist but no ``Implements`` tag references the requirement;
-- ``OK``               all of its pytest tests passed in the JUnit file;
-- ``OK (frontend, not in JUnit)``  only Vitest tests reference it;
-- ``NO RESULT``        pytest tests exist but no passing result is available (no ``--junit``,
-                       test missing from the JUnit file, or skipped). RCM-010: a requirement is
-                       never reported as verified without a real test result.
+- ``OK``               every test with an expected result passed and at least one of them
+                       is **non-partial**;
+- ``PARTIAL``          every test with an expected result passed, but all of them are partial —
+                       never counted as OK;
+- ``OK (frontend, not in JUnit)``  no ``--vitest-junit`` was given and only non-partial
+                       Vitest tests reference it (v0 behaviour, kept for local runs);
+- ``NO RESULT``        a test has no passing result (no JUnit file, test missing from it, or
+                       skipped). RCM-010: a requirement is never reported as verified while one
+                       of its tests was not actually run.
+
+"Expected result": pytest tests always; Vitest tests only when ``--vitest-junit`` is given.
 """
 from __future__ import annotations
 
@@ -59,19 +80,23 @@ REQ_HEADING = re.compile(r"^###\s+(REQ-\d{3})\b")
 ANY_HEADING = re.compile(r"^#{1,3}\s")
 PRIORITY_ROW = re.compile(r"^\|\s*Priority\s*\|\s*([^|]*?)\s*\|")
 RISKS_ROW = re.compile(r"^\|\s*Related risks\s*\|([^|]*)\|")
+REGISTER_ROW = re.compile(r"^\|\s*\**\s*(RISK-\d{3})\b")
 RISK_ID = re.compile(r"RISK-\d{3}")
 REQ_ID = re.compile(r"REQ-\d{3}")
 REQ_LIST = r"REQ-\d{3}(?:\s*,\s*REQ-\d{3})*"
-TEST_TAG = re.compile(rf"^\s*(TC-\d{{3}})\s*/\s*({REQ_LIST})\s*:")
+TAG = rf"(TC-\d{{3}})\s*/\s*({REQ_LIST})\s*(\(partial\))?\s*:"
+TEST_TAG = re.compile(rf"^\s*{TAG}")
 PY_IMPLEMENTS = re.compile(rf"^\s*#\s*Implements\s+({REQ_LIST})")
 TS_IMPLEMENTS = re.compile(rf"^\s*//\s*Implements\s+({REQ_LIST})")
+# it("TC-xxx / REQ-xxx: title") — group 1 quote, group 2 the full title, then the tag groups.
 VITEST_CALL = re.compile(
-    rf"""\b(?:it|test)(?:\.\w+)*\s*\(\s*['"`]\s*(TC-\d{{3}})\s*/\s*({REQ_LIST})\s*:"""
+    rf"""\b(?:it|test)(?:\.\w+)*\s*\(\s*(['"`])(\s*{TAG}(?:\\.|(?!\1).)*)\1"""
 )
 PRIORITIES = ("Must", "Should", "Optional", "Reserved")
 
 PASSED, FAILED, SKIPPED = "passed", "failed", "skipped"
 STATUS_OK = "OK"
+STATUS_PARTIAL = "PARTIAL"
 STATUS_OK_FRONTEND = "OK (frontend, not in JUnit)"
 STATUS_FAILING = "FAILING"
 STATUS_NO_TEST = "NO TEST"
@@ -79,6 +104,7 @@ STATUS_NOT_IMPLEMENTED = "NOT IMPLEMENTED"
 STATUS_NO_RESULT = "NO RESULT"
 STATUS_ORDER = (
     STATUS_OK,
+    STATUS_PARTIAL,
     STATUS_OK_FRONTEND,
     STATUS_FAILING,
     STATUS_NO_TEST,
@@ -103,15 +129,16 @@ class Requirement:
 
 @dataclass
 class TestCase:
-    """A tagged test function (pytest) or test name (Vitest)."""
+    """A tagged test function (pytest) or test title (Vitest)."""
 
     tc_id: str
     req_ids: list[str]
     path: str  # repository-relative, POSIX separators
     name: str  # function name, ``Class.method`` or the Vitest title
     kind: str = "pytest"  # "pytest" or "vitest"
-    classname: str | None = None  # JUnit classname expected for pytest tests
+    classname: str | None = None  # JUnit classname expected for this test
     outcome: str | None = None  # passed / failed / skipped / None (no result)
+    partial: bool = False  # tagged "(partial)": verifies only part of the requirement
 
 
 @dataclass
@@ -125,6 +152,28 @@ class Row:
 
 
 @dataclass
+class RiskLink:
+    """One RISK → REQ → status chain (ISO 14971 §7.2: is the control verified?)."""
+
+    risk_id: str
+    rows: list[Row]
+
+    @property
+    def verdict(self) -> str:
+        """Verification state of all requirements that control this risk."""
+        if not self.rows:
+            return "no requirement linked"
+        statuses = [r.status for r in self.rows]
+        if any(s == STATUS_FAILING for s in statuses):
+            return "FAILING"
+        if all(s == STATUS_OK for s in statuses):
+            return "verified"
+        if any(s in (STATUS_OK, STATUS_PARTIAL) for s in statuses):
+            return "partially verified"
+        return "not verified"
+
+
+@dataclass
 class Report:
     """Everything needed to render ``docs/traceability.md``."""
 
@@ -135,29 +184,52 @@ class Report:
     junit_counts: Counter
     generated_at: datetime
     commit: str | None = None
+    vitest_path: str | None = None
+    vitest_counts: Counter = field(default_factory=Counter)
+    register_risks: list[str] = field(default_factory=list)
 
     def must_rows(self) -> list[Row]:
         """Rows of Must requirements."""
         return [r for r in self.rows if r.requirement.priority == "Must"]
 
+    def must_failing(self) -> list[str]:
+        """IDs of Must requirements whose tests fail (used by ``--fail-on-failing``)."""
+        return [r.requirement.req_id for r in self.must_rows() if r.status == STATUS_FAILING]
+
+    def risk_chain(self) -> list[RiskLink]:
+        """RISK → REQ → status for every risk named in the SRS or the risk register."""
+        risk_ids = {risk for row in self.rows for risk in row.requirement.risks}
+        risk_ids.update(self.register_risks)
+        return [
+            RiskLink(risk, [row for row in self.rows if risk in row.requirement.risks])
+            for risk in sorted(risk_ids)
+        ]
+
     def summary_lines(self) -> list[str]:
         """Human-readable summary, ASCII only (safe for any console encoding)."""
         must = self.must_rows()
-        must_ok = sum(1 for r in must if r.status.startswith(STATUS_OK))
+        must_ok = sum(1 for r in must if r.status == STATUS_OK)
+        must_partial = sum(1 for r in must if r.status == STATUS_PARTIAL)
         counts = Counter(r.status for r in self.rows)
         status_part = ", ".join(f"{s}: {counts[s]}" for s in STATUS_ORDER if counts[s])
+        chain = self.risk_chain()
+        verified = sum(1 for link in chain if link.verdict == "verified")
         lines = [
-            f"{must_ok}/{len(must)} Must requirements have a passing test",
+            f"{must_ok}/{len(must)} Must requirements fully verified, {must_partial} partially",
             f"{len(self.rows)} requirements evaluated ({status_part})",
+            f"{verified}/{len(chain)} risks have all their control requirements fully verified",
         ]
-        if self.junit_path:
-            c = self.junit_counts
-            lines.append(
-                f"Test results from {self.junit_path}: {c[PASSED]} passed, "
-                f"{c[FAILED]} failed, {c[SKIPPED]} skipped"
-            )
-        else:
-            lines.append("No JUnit file given: pytest results unknown (status NO RESULT)")
+        for label, path, c in (
+            ("pytest", self.junit_path, self.junit_counts),
+            ("Vitest", self.vitest_path, self.vitest_counts),
+        ):
+            if path:
+                lines.append(
+                    f"{label} results from {path}: {c[PASSED]} passed, "
+                    f"{c[FAILED]} failed, {c[SKIPPED]} skipped"
+                )
+            else:
+                lines.append(f"No {label} JUnit file given: {label} results unknown")
         return lines
 
 
@@ -211,14 +283,20 @@ def parse_srs(srs_path: Path) -> dict[str, Requirement]:
     return dict(sorted(requirements.items()))
 
 
-def _tag(docstring: str | None) -> tuple[str, list[str]] | None:
+def parse_risk_register(register_path: Path) -> list[str]:
+    """RISK IDs that start a table row of the risk register (one row per risk)."""
+    found = [m.group(1) for line in _read(register_path).splitlines() if (m := REGISTER_ROW.match(line))]
+    return sorted(set(found))
+
+
+def _tag(docstring: str | None) -> tuple[str, list[str], bool] | None:
     if not docstring:
         return None
     first_line = docstring.strip().splitlines()[0]
     match = TEST_TAG.match(first_line)
     if not match:
         return None
-    return match.group(1), _ids(match.group(2))
+    return match.group(1), _ids(match.group(2)), match.group(3) is not None
 
 
 def _is_test_function(node: ast.AST) -> bool:
@@ -252,7 +330,7 @@ def scan_pytest_tests(root: Path, warnings: list[str] | None = None) -> list[Tes
             tag = _tag(ast.get_docstring(func))  # type: ignore[arg-type]
             if tag is None:
                 continue
-            tc_id, req_ids = tag
+            tc_id, req_ids, partial = tag
             tests.append(
                 TestCase(
                     tc_id=tc_id,
@@ -261,13 +339,18 @@ def scan_pytest_tests(root: Path, warnings: list[str] | None = None) -> list[Tes
                     name=f"{class_name}.{func.name}" if class_name else func.name,  # type: ignore[attr-defined]
                     kind="pytest",
                     classname=f"{module}.{class_name}" if class_name else module,
+                    partial=partial,
                 )
             )
     return tests
 
 
+def _unescape(title: str) -> str:
+    return re.sub(r"\\(.)", r"\1", title)
+
+
 def scan_vitest_tests(root: Path) -> list[TestCase]:
-    """Find Vitest tests whose name starts with ``TC-xxx / REQ-xxx:`` in ``frontend/src``."""
+    """Find Vitest tests whose title starts with ``TC-xxx / REQ-xxx:`` in ``frontend/src``."""
     tests: list[TestCase] = []
     src = root / "frontend" / "src"
     if not src.is_dir():
@@ -278,11 +361,13 @@ def scan_vitest_tests(root: Path) -> list[TestCase]:
         for match in VITEST_CALL.finditer(_read(path)):
             tests.append(
                 TestCase(
-                    tc_id=match.group(1),
-                    req_ids=_ids(match.group(2)),
+                    tc_id=match.group(3),
+                    req_ids=_ids(match.group(4)),
                     path=rel,
-                    name=f"{match.group(1)} / {match.group(2)}",
+                    name=_unescape(match.group(2).strip()),
                     kind="vitest",
+                    classname=rel.removeprefix("frontend/"),  # Vitest uses frontend-relative paths
+                    partial=match.group(5) is not None,
                 )
             )
     return tests
@@ -320,8 +405,16 @@ def _outcome(case: ET.Element) -> str:
     return PASSED
 
 
+def _merge(results: dict[tuple[str, str], str], key: tuple[str, str], outcome: str) -> None:
+    """Keep the worst outcome per key: failed > passed > skipped."""
+    previous = results.get(key)
+    if previous == FAILED or (previous == PASSED and outcome == SKIPPED):
+        return
+    results[key] = outcome
+
+
 def count_junit(junit_path: Path) -> Counter:
-    """Number of passed / failed / skipped test cases as pytest reports them."""
+    """Number of passed / failed / skipped test cases as the test runner reports them."""
     return Counter(_outcome(c) for c in ET.parse(junit_path).getroot().iter("testcase"))
 
 
@@ -333,14 +426,21 @@ def read_junit(junit_path: Path) -> dict[tuple[str, str], str]:
     """
     results: dict[tuple[str, str], str] = {}
     for case in ET.parse(junit_path).getroot().iter("testcase"):
-        classname = case.get("classname", "")
-        name = case.get("name", "").split("[", 1)[0]
-        outcome = _outcome(case)
-        key = (classname, name)
-        previous = results.get(key)
-        if previous == FAILED or (previous == PASSED and outcome == SKIPPED):
-            continue
-        results[key] = outcome
+        key = (case.get("classname", ""), case.get("name", "").split("[", 1)[0])
+        _merge(results, key, _outcome(case))
+    return results
+
+
+def read_vitest_junit(junit_path: Path) -> dict[tuple[str, str], str]:
+    """Read a Vitest JUnit file: ``(file, test title) -> outcome``.
+
+    Vitest writes ``name="describe > nested > title"``; only the last part is the title
+    written in the source. Equal titles in one file (e.g. ``it.each``) are merged.
+    """
+    results: dict[tuple[str, str], str] = {}
+    for case in ET.parse(junit_path).getroot().iter("testcase"):
+        title = case.get("name", "").rsplit(" > ", 1)[-1].strip()
+        _merge(results, (case.get("classname", ""), title), _outcome(case))
     return results
 
 
@@ -360,6 +460,24 @@ def apply_junit(tests: list[TestCase], results: dict[tuple[str, str], str]) -> N
         test.outcome = outcome
 
 
+def apply_vitest_junit(tests: list[TestCase], results: dict[tuple[str, str], str]) -> None:
+    """Set ``outcome`` of each Vitest test from the Vitest JUnit results."""
+    for test in tests:
+        if test.kind != "vitest" or test.classname is None:
+            continue
+        outcome = results.get((test.classname, test.name))
+        if outcome is None:  # Vitest run from another folder: compare the path ending
+            outcome = next(
+                (
+                    o
+                    for (cls, title), o in results.items()
+                    if title == test.name and (cls.endswith("/" + test.classname) or test.classname.endswith("/" + cls))
+                ),
+                None,
+            )
+        test.outcome = outcome
+
+
 # ---------------------------------------------------------------------------
 # Evaluation and output
 # ---------------------------------------------------------------------------
@@ -367,20 +485,21 @@ def apply_junit(tests: list[TestCase], results: dict[tuple[str, str], str]) -> N
 
 # Implements REQ-016
 # Controls RISK-010
-def evaluate(tests: list[TestCase], implemented_in: list[str]) -> str:
+def evaluate(tests: list[TestCase], implemented_in: list[str], vitest_results: bool = False) -> str:
     """Status of one requirement from its tests and implementation files (see module doc)."""
     if not tests:
         return STATUS_NO_TEST
-    backend = [t for t in tests if t.kind == "pytest"]
-    if any(t.outcome == FAILED for t in backend):
+    if any(t.outcome == FAILED for t in tests):
         return STATUS_FAILING
     if not implemented_in:
         return STATUS_NOT_IMPLEMENTED
-    if not backend:
-        return STATUS_OK_FRONTEND
-    if all(t.outcome == PASSED for t in backend):
-        return STATUS_OK
-    return STATUS_NO_RESULT
+    expected = [t for t in tests if t.kind == "pytest" or vitest_results]
+    if expected:
+        if any(t.outcome != PASSED for t in expected):
+            return STATUS_NO_RESULT
+        return STATUS_OK if any(not t.partial for t in expected) else STATUS_PARTIAL
+    # only Vitest tests and no Vitest result file (local run, v0 behaviour)
+    return STATUS_OK_FRONTEND if any(not t.partial for t in tests) else STATUS_NO_RESULT
 
 
 # Implements REQ-016
@@ -389,6 +508,8 @@ def build_report(
     srs_path: Path,
     junit_path: Path | None = None,
     now: datetime | None = None,
+    vitest_junit_path: Path | None = None,
+    register_path: Path | None = None,
 ) -> Report:
     """Parse all inputs and evaluate every requirement of the SRS."""
     warnings: list[str] = []
@@ -398,12 +519,16 @@ def build_report(
 
     junit_counts: Counter = Counter()
     if junit_path is not None:
-        results = read_junit(junit_path)
         junit_counts = count_junit(junit_path)
-        apply_junit(tests, results)
-        for test in tests:
-            if test.kind == "pytest" and test.outcome is None:
-                warnings.append(f"{test.path}::{test.name}: not found in the JUnit file")
+        apply_junit(tests, read_junit(junit_path))
+    vitest_counts: Counter = Counter()
+    if vitest_junit_path is not None:
+        vitest_counts = count_junit(vitest_junit_path)
+        apply_vitest_junit(tests, read_vitest_junit(vitest_junit_path))
+    for test in tests:
+        given = junit_path if test.kind == "pytest" else vitest_junit_path
+        if given is not None and test.outcome is None:
+            warnings.append(f"{test.path}::{test.name}: not found in the {test.kind} JUnit file")
 
     for test in tests:
         unknown = [r for r in test.req_ids if r not in requirements]
@@ -428,8 +553,9 @@ def build_report(
             continue
         req_tests = [t for t in tests if req.req_id in t.req_ids]
         impl = implementations.get(req.req_id, [])
-        rows.append(Row(req, impl, req_tests, evaluate(req_tests, impl)))
+        rows.append(Row(req, impl, req_tests, evaluate(req_tests, impl, vitest_junit_path is not None)))
 
+    register_risks = parse_risk_register(register_path) if register_path is not None else []
     return Report(
         rows=rows,
         reserved=reserved,
@@ -438,6 +564,9 @@ def build_report(
         junit_counts=junit_counts,
         generated_at=now or datetime.now(UTC),
         commit=_git_commit(root),
+        vitest_path=_rel(vitest_junit_path, root) if vitest_junit_path else None,
+        vitest_counts=vitest_counts,
+        register_risks=register_risks,
     )
 
 
@@ -465,13 +594,19 @@ def _tests_cell(tests: list[TestCase]) -> str:
         return "–"
     per_tc = Counter(t.tc_id for t in tests)
     parts = [f"{tc} ×{n}" for tc, n in sorted(per_tc.items())]
-    backend = [t for t in tests if t.kind == "pytest"]
-    outcomes = Counter(t.outcome or "no result" for t in backend)
+    outcomes = Counter(t.outcome or "no result" for t in tests)
     detail = [f"{outcomes[o]} {o}" for o in (PASSED, FAILED, SKIPPED, "no result") if outcomes[o]]
-    frontend = len(tests) - len(backend)
+    partial = sum(1 for t in tests if t.partial)
+    if partial:
+        detail.append(f"{partial} partial")
+    frontend = sum(1 for t in tests if t.kind == "vitest")
     if frontend:
         detail.append(f"{frontend} frontend")
     return f"{', '.join(parts)} ({', '.join(detail)})"
+
+
+def _status_cell(status: str) -> str:
+    return status if status in (STATUS_OK, STATUS_OK_FRONTEND) else f"**{status}**"
 
 
 # Implements REQ-016
@@ -481,15 +616,15 @@ def render_markdown(report: Report) -> str:
     out = [
         "# MediTrace — Traceability matrix",
         "",
-        "> **Generated file — do not edit by hand.** Produced by the Compliance Reporter "
+        "> **Generated file — do not edit by hand.** Produced by the Compliance Reporter v1 "
         "(ARC-009, REQ-016) with `python -m tools.trace.trace`. Sources: `docs/SRS.md`, "
-        "`# Implements REQ-xxx` tags, `TC-xxx / REQ-xxx` test tags and the pytest JUnit result.",
+        "`# Implements REQ-xxx` tags, `TC-xxx / REQ-xxx` test tags, the pytest and Vitest "
+        "JUnit results and the risk register.",
         "",
         f"- Generated: {stamp}",
         f"- Source commit: `{report.commit}`" if report.commit else "- Source commit: unknown",
-        f"- Test results: `{report.junit_path}`"
-        if report.junit_path
-        else "- Test results: none given (pytest status shown as NO RESULT)",
+        f"- pytest results: `{report.junit_path}`" if report.junit_path else "- pytest results: none given",
+        f"- Vitest results: `{report.vitest_path}`" if report.vitest_path else "- Vitest results: none given",
         "",
         "## Summary",
         "",
@@ -504,22 +639,38 @@ def render_markdown(report: Report) -> str:
         req = row.requirement
         risks = ", ".join(req.risks) or "–"
         impl = "<br>".join(f"`{p}`" for p in row.implemented_in) or "–"
-        status = row.status if row.status.startswith(STATUS_OK) else f"**{row.status}**"
         out.append(
             f"| {req.req_id} | {req.priority} | {_cell(risks)} | {impl} | "
-            f"{_cell(_tests_cell(row.tests))} | {status} |"
+            f"{_cell(_tests_cell(row.tests))} | {_status_cell(row.status)} |"
         )
     if report.reserved:
         out += ["", f"Reserved IDs (not evaluated): {', '.join(report.reserved)}."]
+    out += [
+        "",
+        "## Risk control verification (RISK → REQ → status)",
+        "",
+        "Shows for every risk whether the requirements that implement its control measures are "
+        "verified by passing tests (ISO 14971 §7.2). A residual risk may only be lowered when its "
+        "verdict is *verified*.",
+        "",
+        "| Risk | Requirements (status) | Verdict |",
+        "| --- | --- | --- |",
+    ]
+    for link in report.risk_chain():
+        reqs = ", ".join(f"{r.requirement.req_id} {r.status}" for r in link.rows) or "–"
+        verdict = link.verdict if link.verdict == "verified" else f"**{link.verdict}**"
+        out.append(f"| {link.risk_id} | {_cell(reqs)} | {verdict} |")
     out += [
         "",
         "## Status legend",
         "",
         "| Status | Meaning |",
         "| --- | --- |",
-        "| OK | At least one test, all pytest tests passed in the given JUnit result |",
-        "| OK (frontend, not in JUnit) | Only Vitest tests reference the requirement; "
-        "their result is not in the JUnit file in v0 |",
+        "| OK | All tests passed and at least one of them is not partial |",
+        "| PARTIAL | Tests passed, but all of them are tagged `(partial)`: only part of the "
+        "acceptance criteria is verified — not counted as verified |",
+        "| OK (frontend, not in JUnit) | No Vitest result file was given; only Vitest tests "
+        "reference the requirement (local runs only) |",
         "| FAILING | At least one test failed or errored |",
         "| NO TEST | No test references the requirement |",
         "| NOT IMPLEMENTED | Tests exist but no `Implements REQ-xxx` tag in the code |",
@@ -536,10 +687,10 @@ def render_markdown(report: Report) -> str:
     if all_tests:
         out += ["| Test | Tag | Result |", "| --- | --- | --- |"]
         for t in all_tests:
-            result = t.outcome or ("frontend, not in JUnit" if t.kind == "vitest" else "no result")
-            out.append(
-                f"| `{_cell(t.path)}::{_cell(t.name)}` | {t.tc_id} / {', '.join(t.req_ids)} | {result} |"
-            )
+            result = t.outcome or ("not in JUnit" if t.kind == "vitest" else "no result")
+            tag = f"{t.tc_id} / {', '.join(t.req_ids)}" + (" (partial)" if t.partial else "")
+            name = t.name if t.kind == "pytest" else t.name.split(":", 1)[-1].strip()
+            out.append(f"| `{_cell(t.path)}::{_cell(name)}` | {tag} | {result} |")
     else:
         out.append("No tagged tests found.")
     if report.warnings:
@@ -549,37 +700,66 @@ def render_markdown(report: Report) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry point. Always returns 0 in v0."""
+    """CLI entry point; see the module docstring for the exit codes."""
     default_root = Path(__file__).resolve().parents[2]
-    parser = argparse.ArgumentParser(description="MediTrace Compliance Reporter v0 (ARC-009)")
+    parser = argparse.ArgumentParser(description="MediTrace Compliance Reporter v1 (ARC-009)")
     parser.add_argument("--root", type=Path, default=default_root, help="repository root")
     parser.add_argument("--srs", type=Path, default=None, help="SRS file (default docs/SRS.md)")
     parser.add_argument("--out", type=Path, default=None, help="output (default docs/traceability.md)")
     parser.add_argument("--junit", type=Path, default=None, help="pytest JUnit XML result file")
+    parser.add_argument("--vitest-junit", type=Path, default=None, help="Vitest JUnit XML result file")
+    parser.add_argument(
+        "--risk-register",
+        type=Path,
+        default=None,
+        help="risk register (default docs/risk/risk-register.md if it exists)",
+    )
+    parser.add_argument(
+        "--fail-on-failing",
+        action="store_true",
+        help="exit 1 when a Must requirement is FAILING (used in CI)",
+    )
     args = parser.parse_args(argv)
+    strict: bool = args.fail_on_failing
+    error_code = 2 if strict else 0
 
     root: Path = args.root
     srs = args.srs or root / "docs" / "SRS.md"
     out = args.out or root / "docs" / "traceability.md"
+    register = args.risk_register or root / "docs" / "risk" / "risk-register.md"
     try:
         if not srs.is_file():
             print(f"ERROR: SRS not found: {srs}")
-            return 0
-        junit = args.junit
-        if junit is not None and not junit.is_file():
-            print(f"WARNING: JUnit file not found, continuing without results: {junit}")
-            junit = None
-        report = build_report(root, srs, junit)
+            return error_code
+        results: dict[str, Path | None] = {"junit": args.junit, "vitest-junit": args.vitest_junit}
+        for option, path in results.items():
+            if path is not None and not path.is_file():
+                print(f"{'ERROR' if strict else 'WARNING'}: --{option} file not found: {path}")
+                if strict:
+                    return error_code
+                results[option] = None
+        report = build_report(
+            root,
+            srs,
+            results["junit"],
+            vitest_junit_path=results["vitest-junit"],
+            register_path=register if register.is_file() else None,
+        )
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(render_markdown(report), encoding="utf-8", newline="\n")
-    except Exception as exc:  # noqa: BLE001 - v0 must never break CI
+    except Exception as exc:  # noqa: BLE001 - reported, exit code decided below
         print(f"ERROR: compliance reporter failed: {exc!r}")
-        return 0
+        return error_code
     for line in report.summary_lines():
         print(line)
     if report.warnings:
         print(f"{len(report.warnings)} warning(s), see {_rel(out, root)}")
     print(f"Written: {_rel(out, root)}")
+    failing = report.must_failing()
+    if failing:
+        print(f"FAILING Must requirements: {', '.join(failing)}")
+        if strict:
+            return 1
     return 0
 
 
