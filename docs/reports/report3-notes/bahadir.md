@@ -40,7 +40,7 @@ Branch `feature/PLN-10-auth-audit`, PR #15 (reviewer: Ege Arıcan, merged 28.11)
 | 17 | While re-testing on `main`: Ege's `test_background_ticker_runs_and_survives_a_failing_tick` (`tests/test_alarm_service.py`) is flaky — locally it failed 10 of 10 runs on `origin/main` and 5 of 10 with my branch; CI on Linux passed by chance | Random red CI for any PR (e.g. Mert's #25) | Full local test run; repeated the single test on `main` without my commits | Cause: with `tick_interval=0.01` a real `tick` call that started before the test patches `service.tick` finishes after the clock is moved, raises the DATA_LOSS alarm itself and ends the wait loop while `calls["n"]` is still 0. Reported to Ege (his file): wait until `calls["n"] >= 2` as well | Reported (Ege) |
 
 ## Time spent
-- Approx. real hours this sprint: <fill in — Bahadır>
+- Approx. real hours this sprint: 8
 
 ## Open points for Sprint 4
 - Barış (SRS v2.1): REQ-009 wording for public routes (problem 4) and REQ-011 wording for device readings (problem 10).

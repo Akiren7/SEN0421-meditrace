@@ -14,3 +14,6 @@ build/
 .coverage
 report.xml
 coverage.xml
+*.db
+frontend/coverage/
+vitest-report.xml
