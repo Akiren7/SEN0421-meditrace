@@ -1,0 +1,51 @@
+# Compliance Reporter (ARC-009, REQ-016, RCM-010) — PLN-13.
+# Separate from ci.yml (owned by the Frontend & Test Lead) to avoid merge conflicts.
+# Runs both test suites with JUnit output, builds the traceability matrix from the REAL
+# results and fails when a Must requirement is FAILING (--fail-on-failing).
+name: compliance
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  compliance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r backend/requirements.txt
+      # Test failures must not stop the job here: the reporter turns them into FAILING
+      # requirements and decides the exit code (a failing Should requirement is reported,
+      # ci.yml still fails on any failing test).
+      - name: pytest (JUnit)
+        continue-on-error: true
+        run: pytest --junitxml=report.xml
+      - name: npm ci
+        working-directory: frontend
+        run: npm ci
+      - name: Vitest (JUnit)
+        continue-on-error: true
+        working-directory: frontend
+        run: npm test -- --run --reporter=default --reporter=junit --outputFile.junit=vitest-report.xml
+      # Exit 1: a Must requirement is FAILING. Exit 2: a result file is missing, so the
+      # matrix would be built without real results (RCM-010).
+      - name: Compliance Reporter
+        run: >
+          python -m tools.trace.trace
+          --junit report.xml
+          --vitest-junit frontend/vitest-report.xml
+          --fail-on-failing
+          --out traceability.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: traceability-matrix
+          path: traceability.md
+          if-no-files-found: warn
