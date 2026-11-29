@@ -3,11 +3,11 @@
 | Field | Value |
 | --- | --- |
 | Document ID | MT-SRS |
-| Version | 2.0 |
-| Date | 2026-11-14 |
+| Version | 2.1 |
+| Date | 2026-11-29 |
 | Author | Barış Bağbekleyen (Project & Standards Lead) |
-| Reviewers | Team review via pull request (PLN-01) |
-| Status | Released for Sprint 3 (architecture frozen at end of Sprint 2) |
+| Reviewers | Team review via pull request (PLN-01 for v2.0, PLN-16 for v2.1) |
+| Status | Baseline for the feature freeze at the end of Sprint 3 (tag `v0.3`) |
 | Standards | IEC 62304:2006+A1:2015 §5.2, IEEE 29148, ISO 14971:2019 |
 
 ## Change history
@@ -16,6 +16,7 @@
 | --- | --- | --- | --- |
 | 1.0 | 2026-10-31 | Barış Bağbekleyen | Initial draft in Progress Report 1, Annex C.1: 17 requirements (REQ-001 – REQ-017), one-line statements, priorities Mandatory / Important / Optional. |
 | 2.0 | 2026-11-14 | Barış Bağbekleyen | Every requirement rewritten in IEEE 29148 "shall" form with acceptance criteria, verification method, test ID and architecture components. Priorities renamed to Must / Should / Optional. REQ-002: diastolic range (20–200 mmHg) and the rule systolic > diastolic added. REQ-004: sharpened to "≥ 99 % within 3 s at 20 patients × 1 reading/s". REQ-007: acknowledgement restricted to Nurse/Doctor. REQ-016: v0 output is Markdown, PDF follows in R4. New requirements REQ-018, REQ-019, REQ-020, REQ-022, REQ-023, REQ-024; REQ-021 reserved. Requirement quality checklist added (§5). |
+| 2.1 | 2026-11-29 | Barış Bağbekleyen | Team decisions of Sprint 3 (D-01 – D-05, PLN-16). **REQ-025 new** (D-03, RCM-005b): escalation of a HIGH alarm still unacknowledged after 60 s. **D-01 (ALIGN with NEWS2):** default HR critical low 40 → 41 (alarms at ≤ 40) and systolic non-critical low 90 → 91 (alarms at ≤ 90); §2.4 and REQ-015 acceptance criteria updated. **REQ-007:** alarm life cycle of D-02 added to the acceptance criteria (409 for a non-active alarm). **REQ-009:** acceptance criteria now name the device endpoint `POST /readings` and `POST /auth/login` as the endpoints without a user token (D-05). **REQ-011:** hash chain added as a design note only (requirement unchanged). **REQ-006:** acceptance criterion (1) now asks for the names of the changed vitals in the audit entry, not the old/new values — v2.0 contradicted the data-contract rule "audit details never contain values" (found while writing v2.1). Related risks: RISK-011 – RISK-013 (risks created by Sprint 3 controls, ISO 14971 §7.5) linked to REQ-004, REQ-007, REQ-008 and REQ-025. Assumption D-05 added to §1.3. Data contract §2.5: `escalated`, `escalated_at`, `PatientSummary`, `AuditEntry`. No ID renumbered. |
 
 > **Educational project.** MediTrace uses simulated data only. Threshold values in this document are educational defaults and are not clinical advice.
 
@@ -36,6 +37,7 @@ This SRS defines the software requirements of **MediTrace**, a central vital-sig
 - One ward on a local network; up to 20 monitored patients at the same time.
 - The Device Simulator represents real device data formats and failure modes (normal, boundary, disconnection, artefact, unpaired device).
 - Alarms supplement and never replace clinical observation.
+- **Device endpoint without user authentication (decision D-05, Sprint 3):** bedside devices are on the trusted ward network, so `POST /readings` needs no user token; device authentication is out of scope. An unknown device still cannot inject data because pairing is Admin-only and readings from unpaired devices are rejected (REQ-013, RISK-008).
 - Technology constraints (from the architecture, frozen at the end of Sprint 2): Python 3.12 / FastAPI, PostgreSQL 16 (SQLite in tests), React + TypeScript dashboard, WebSocket for live alarms.
 
 ---
@@ -85,13 +87,15 @@ Role permission matrix (implemented by ARC-005 in Sprint 3, verified by TC-009):
 
 ### 2.4 Default alarm thresholds (educational defaults, configurable per patient)
 
-A value **equal to** a limit is normal; a violation is strictly `<` or `>`.
+A value **equal to** a limit is normal; a violation is strictly `<` or `>`. Vitals are integers, so each limit is the last normal value.
 
 | Vital | Non-critical (MEDIUM after 5 consecutive readings) | Critical (immediate HIGH) |
 | --- | --- | --- |
 | SpO₂ | < 92 % | < 85 % |
-| HR | < 50 or > 120 bpm | < 40 or > 150 bpm |
-| Systolic BP | < 90 or > 180 mmHg | none in v1 (non-critical only) |
+| HR | < 50 or > 120 bpm | **< 41** (alarms at ≤ 40) or > 150 bpm |
+| Systolic BP | **< 91** (alarms at ≤ 90) or > 180 mmHg | none in v1 (non-critical only) |
+
+**D-01 (Sprint 3, ALIGN with NEWS2).** In v2.0 the limits were HR critical < 40 and systolic < 90, so HR = 40 was only non-critical and systolic = 90 was normal, although the NEWS2 early warning score gives both values its highest score (3 points). The team aligned the two limits with NEWS2 and kept the strict `<` / `>` rule, so code and documents still use one boundary rule. The rationale and references are in `docs/risk/risk-register.md` §3.3.
 
 ### 2.5 Shared data contract
 Field names are identical in backend, alarm engine and frontend. Timestamps are ISO 8601 in **UTC**.
@@ -101,10 +105,15 @@ Reading (in, POST /readings):  {device_id, timestamp, hr, sys_bp, dia_bp, spo2}
 Reading (out):                 {patient_id, device_id, timestamp, hr, sys_bp, dia_bp, spo2, valid}
 Alarm:   {id, patient_id, kind: THRESHOLD|DATA_LOSS|ARTEFACT_SUSPECTED, priority: HIGH|MEDIUM|LOW,
           vital: hr|sys_bp|dia_bp|spo2|null, value, timestamp, state: ACTIVE|ACKNOWLEDGED|RESOLVED,
-          acknowledged_by, acknowledged_at, risk_id}
+          acknowledged_by, acknowledged_at, risk_id, escalated: bool, escalated_at}
 HazardEvent: {id, timestamp, patient_id|null, device_id|null,
           event_type: IMPLAUSIBLE_VALUE|UNPAIRED_DEVICE|DATA_LOSS|ARTEFACT_SUSPECTED|AUTH_FAILURE, risk_id, detail}
+PatientSummary: {patient_id, name, device_id|null, last_reading: Reading(out)|null}
+AuditEntry: {id, timestamp, actor, role, action, resource, outcome: OK|DENIED|FAILED, detail}
+User (token response): {access_token, token_type: "bearer", expires_in, username, role}
 ```
+
+`escalated` / `escalated_at` are new in v2.1 (REQ-025). Hazard and audit `detail` texts never contain vital values or patient names, only rule names and IDs (KVKK, RISK-007).
 
 Hazard event → risk mapping: IMPLAUSIBLE_VALUE → RISK-002 · UNPAIRED_DEVICE → RISK-008 · DATA_LOSS → RISK-001 · ARTEFACT_SUSPECTED → RISK-002 · AUTH_FAILURE → RISK-006.
 
@@ -209,7 +218,7 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 | Type | Performance |
 | Priority | Must |
 | Source | RISK-003 (RCM-003 3 s deadline) |
-| Related risks | RISK-003 |
+| Related risks | RISK-003, RISK-013 |
 | Acceptance criteria | Load test with 20 simulated patients × 1 reading/s for 10 min and scripted violations producing at least 200 threshold alarms: for ≥ 99 % of alarms the time from "validation complete" (§2.6) to the alarm being rendered on the dashboard (WebSocket message received and alarm shown) is ≤ 3 s. For a non-critical alarm the clock starts at the 5th consecutive violating reading (see §5.2). |
 | Verification | Test — TC-004 (load test) |
 | Architecture | ARC-002 Ingestion & Validation, ARC-003 Alarm Engine, ARC-008 Monitoring Dashboard |
@@ -235,8 +244,8 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 | Type | Safety |
 | Priority | Must |
 | Source | RISK-005 (RCM-005 acknowledgement required) |
-| Related risks | RISK-005 |
-| Acceptance criteria | (1) A HIGH alarm remains `ACTIVE` and visible even after the vital returns to normal, until it is acknowledged. (2) `POST /alarms/{id}/ack` by a Nurse or Doctor → `state = ACKNOWLEDGED`, `acknowledged_by` = that user, `acknowledged_at` = UTC time of the request. (3) The same request by Admin or Auditor → HTTP 403, alarm stays `ACTIVE`. (4) The acknowledgement is written to the audit log. |
+| Related risks | RISK-005, RISK-013 |
+| Acceptance criteria | Life cycle (decision D-02): (1) A HIGH alarm remains `ACTIVE` and visible even after the vital returns to normal, until it is acknowledged. (2) `POST /alarms/{id}/ack` by a Nurse or Doctor → `state = ACKNOWLEDGED`, `acknowledged_by` = that user, `acknowledged_at` = UTC time of the request. (3) An acknowledged alarm turns `RESOLVED` when its condition has cleared; an alarm whose condition has already cleared turns `RESOLVED` when it is acknowledged. (4) MEDIUM and LOW alarms turn `RESOLVED` automatically when the condition clears; a Nurse or Doctor may still acknowledge them while they are active. (5) Acknowledging an alarm that is not `ACTIVE` → HTTP 409; an unknown alarm ID → HTTP 404. (6) The same request by Admin or Auditor → HTTP 403, alarm stays `ACTIVE`. (7) Acknowledging never silences a new episode: a new violation after acknowledgement raises a new alarm. (8) The acknowledgement is written to the audit log (`alarm.ack`). |
 | Verification | Test — TC-007 |
 | Architecture | ARC-003 Alarm Engine, ARC-005 Auth & RBAC, ARC-006 Audit Log, ARC-008 Monitoring Dashboard |
 
@@ -249,7 +258,7 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 | Priority | Must |
 | Source | RISK-005 (RCM-005 smart validation against alarm fatigue), RISK-009 (RCM-009 5 s window + critical bypass) |
 | Related risks | RISK-005, RISK-009 |
-| Acceptance criteria | With default thresholds (§2.4): (1) 4 consecutive readings SpO₂ 90 → no alarm; the 5th → exactly one MEDIUM `THRESHOLD` alarm. (2) A normal reading between violations resets the counter. (3) A persisting violation does not raise the MEDIUM alarm again every second. (4) One reading SpO₂ 84 or HR 151 or HR 39 → immediate HIGH alarm. (5) Boundary: SpO₂ 92 is normal, 91 counts as a violation; SpO₂ 85 is not critical, 84 is critical; HR 120 normal, 121 violation; HR 150 not critical, 151 critical. (6) Systolic BP has no critical level in v1: a single systolic 250 gives no HIGH alarm. (7) Each vital has its own counter. |
+| Acceptance criteria | With default thresholds (§2.4): (1) 4 consecutive readings SpO₂ 90 → no alarm; the 5th → exactly one MEDIUM `THRESHOLD` alarm. (2) A normal reading between violations resets the counter. (3) A persisting violation does not raise the MEDIUM alarm again every second. (4) One reading SpO₂ 84 or HR 151 or HR 40 → immediate HIGH alarm. (5) Boundary: SpO₂ 92 is normal, 91 counts as a violation; SpO₂ 85 is not critical, 84 is critical; HR 120 normal, 121 violation; HR 150 not critical, 151 critical; HR 41 is not critical (non-critical violation only), HR 40 is critical (D-01); systolic 91 is normal, systolic 90 counts as a violation and gives a MEDIUM alarm after 5 readings (D-01). (6) Systolic BP has no critical level in v1: a single systolic 250 gives no HIGH alarm. (7) Each vital has its own counter. |
 | Verification | Test — TC-015 |
 | Architecture | ARC-003 Alarm Engine |
 
@@ -279,6 +288,19 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 | Verification | Test — TC-024 (soak + restart) |
 | Architecture | ARC-003 Alarm Engine, ARC-007 Encrypted Data Layer |
 
+### REQ-025 — Escalation of unacknowledged HIGH alarms *(new in v2.1)*
+
+| Attribute | Value |
+| --- | --- |
+| Statement | The Alarm Engine shall escalate a HIGH alarm that is still unacknowledged 60 s after it was raised, once per alarm, and the dashboard shall mark the escalated alarm and repeat its audible alert until it is acknowledged. |
+| Type | Safety |
+| Priority | Must |
+| Source | RISK-005 (RCM-005b escalation, team decision D-03); RISK-011 and RISK-012 are controlled by the same behaviour |
+| Related risks | RISK-005, RISK-011, RISK-012 |
+| Acceptance criteria | (1) HIGH alarm raised at t₀ and still `ACTIVE` → at t₀ + 59 s `escalated = false`; at t₀ + 60 s `escalated = true` and `escalated_at` = server time of the escalation (UTC). (2) Escalation happens once per alarm: later checks do not escalate it again (RCM-011). (3) An alarm acknowledged before t₀ + 60 s is never escalated. (4) MEDIUM and LOW alarms are never escalated. (5) A latched HIGH alarm whose value has already normalised but is still unacknowledged is escalated. (6) The escalation is stored and pushed to every connected dashboard as a WebSocket `alarm` message. (7) The dashboard shows an "ESCALATED" mark on the alarm and repeats the audible alert until the alarm is acknowledged. |
+| Verification | Test — TC-025 (engine, service and API: criteria 1–6; dashboard: criterion 7) |
+| Architecture | ARC-003 Alarm Engine, ARC-008 Monitoring Dashboard |
+
 ### 3.3 Security and access control
 
 ### REQ-006 — Doctor-only threshold changes
@@ -290,7 +312,7 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 | Priority | Must |
 | Source | RISK-004 (RCM-004 Doctor-only + audit) |
 | Related risks | RISK-004 |
-| Acceptance criteria | (1) `PUT /patients/{id}/thresholds` as Doctor → HTTP 200, the new thresholds are used by the Alarm Engine for the next reading of that patient only, and one audit entry contains user, UTC time, patient, old and new values. (2) The same request as Nurse, Admin or Auditor → HTTP 403 and thresholds unchanged. (3) Inconsistent thresholds (e.g. low ≥ high, critical inside non-critical) are rejected. |
+| Acceptance criteria | (1) `PUT /patients/{id}/thresholds` as Doctor → HTTP 200, the new thresholds are used by the Alarm Engine for the next reading of that patient only, and one audit entry `thresholds.update` contains user, role, UTC time, the patient and the names of the changed vitals (no values, §2.5). (2) The same request as Nurse, Admin or Auditor → HTTP 403 and thresholds unchanged; the denied call is audited with outcome `DENIED`. (3) Inconsistent thresholds (e.g. low ≥ high, critical inside non-critical) are rejected with HTTP 422. |
 | Verification | Test — TC-006 |
 | Architecture | ARC-005 Auth & RBAC, ARC-006 Audit Log, ARC-003 Alarm Engine |
 
@@ -301,8 +323,8 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 | Statement | The system shall authenticate users with username and password, shall store passwords only as Argon2 hashes, and shall lock an account for 15 min after 5 consecutive failed login attempts. |
 | Type | Security |
 | Priority | Must |
-| Source | RISK-006 (RCM-006 Argon2, lockout) |
-| Related risks | RISK-006 |
+| Source | RISK-006 (RCM-006 Argon2, lockout); the lockout creates RISK-012 (ISO 14971 §7.5) |
+| Related risks | RISK-006, RISK-012 |
 | Acceptance criteria | (1) The user table contains only Argon2 hashes (`$argon2id$…`), never a plaintext password. (2) 5 wrong passwords in a row → the 6th attempt is rejected even with the correct password; each failure creates an `AUTH_FAILURE` hazard event (`risk_id = RISK-006`). (3) After 15 min the correct password is accepted again. (4) A successful login before the 5th failure resets the counter. |
 | Verification | Test — TC-008 |
 | Architecture | ARC-005 Auth & RBAC, ARC-004 Hazard Log, ARC-007 Encrypted Data Layer |
@@ -316,7 +338,7 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 | Priority | Must |
 | Source | RISK-006 (RCM-006 RBAC), KVKK (Law 6698) |
 | Related risks | RISK-006 |
-| Acceptance criteria | For every pair (endpoint, role): an allowed pair (✓ in §2.3) returns a 2xx status, a forbidden pair returns HTTP 403, and a request without a valid token returns HTTP 401. `GET /health` is the only endpoint without authentication. |
+| Acceptance criteria | For every pair (endpoint, role) of the role permission matrix in §2.3: an allowed pair (✓) returns a 2xx status, a forbidden pair returns HTTP 403, and a request without a valid token returns HTTP 401; the WebSocket `WS /ws/alarms` closes with code 4401 (bad token) or 4403 (wrong role). The only endpoints without a user token are `GET /health`, `POST /auth/login` and the device endpoint `POST /readings` (assumption D-05, §1.3). A registered endpoint that is missing from the test's expectation table makes the test fail, so no unguarded endpoint can be added unnoticed. |
 | Verification | Test — TC-009 (endpoint × role matrix) |
 | Architecture | ARC-005 Auth & RBAC |
 
@@ -345,6 +367,7 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 | Acceptance criteria | (1) Each API request that reads or changes such data creates one audit entry with user, role, action, resource and UTC time. (2) An `UPDATE` or `DELETE` on the audit table is rejected by the database. (3) Audit entries are readable only by the Auditor role. |
 | Verification | Test — TC-011 |
 | Architecture | ARC-006 Audit Log, ARC-007 Encrypted Data Layer |
+| Design note (v2.1) | The implementation adds a SHA-256 **hash chain** over the entries and a `verify_chain()` check that finds an entry edited directly in the database (ADR-002). This is a design measure that strengthens "append-only"; it does not change the requirement. |
 
 ### REQ-020 — Encryption overhead *(new in v2.0)*
 
@@ -443,17 +466,23 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 The traceability matrix REQ → RISK → ARC (implementation) → TC → test result is **generated** by the Compliance Reporter (ARC-009, REQ-016) and stored in [`docs/traceability.md`](traceability.md). Do not edit that file by hand; regenerate it with:
 
 ```bash
-pytest -q --junitxml=report.xml
-python -m tools.trace.trace --junit report.xml
+pytest --junitxml=report.xml
+cd frontend && npm test -- --run --reporter=default --reporter=junit --outputFile.junit=vitest-report.xml && cd ..
+python -m tools.trace.trace --junit report.xml --vitest-junit frontend/vitest-report.xml
 ```
+
+In CI the workflow `.github/workflows/compliance.yml` (job `compliance`) runs these steps on every pull request and on `main`, with `--fail-on-failing`, and uploads the matrix as the artifact `traceability-matrix`.
 
 Sources used by the generator:
 - this SRS (`### REQ-xxx` blocks, `Priority` and `Related risks` rows);
-- `# Implements REQ-xxx` comments in `backend/` and `simulator/`;
-- the first docstring line `TC-xxx / REQ-xxx: …` of pytest tests and Vitest test names `TC-xxx / REQ-xxx: …` in `frontend/src/`;
-- the pytest JUnit XML result.
+- `# Implements REQ-xxx` comments in `backend/`, `simulator/` and `tools/`, `// Implements REQ-xxx` in `frontend/src/`;
+- the first docstring line `TC-xxx / REQ-xxx[ (partial)]: …` of pytest tests and Vitest test names `TC-xxx / REQ-xxx[ (partial)]: …` in `frontend/src/`;
+- the pytest and Vitest JUnit XML results;
+- the risk register `docs/risk/risk-register.md` (for risks that no requirement references yet).
 
-Risk-side traceability (RISK → RCM → REQ) is maintained in the risk register `docs/risk/risk-register.md`.
+A test tagged **`(partial)`** verifies only part of a requirement's acceptance criteria. A requirement whose passing tests are all partial is shown **PARTIAL** and does not count as verified (RCM-010, RSK-12).
+
+Risk-side traceability (RISK → RCM → REQ) is maintained in the risk register `docs/risk/risk-register.md`; the generated matrix adds the RISK → REQ → status chain from real test results.
 
 ---
 
@@ -485,3 +514,18 @@ REQ-015 waits for 5 consecutive readings (5 s) before raising a non-critical ala
 - REQ-002 plausibility ranges are inclusive at both ends, while REQ-015 thresholds are strict (`<`, `>`), so a value equal to an alarm limit is normal.
 - REQ-007 latching: a HIGH alarm stays ACTIVE after the vital returns to normal until it is acknowledged (IEC 60601-1-8 latching behaviour).
 - Threshold and timing values (10 s, 3 s, 5 readings, 5 attempts, 15 min) are educational defaults reviewed in the risk register; changing any of them requires an SRS version change and a risk review.
+
+### 5.4 Decisions recorded in v2.1 (Sprint 3, PLN-16)
+
+| Decision | Content | Effect on this SRS |
+| --- | --- | --- |
+| D-01 NEWS2 boundaries | **ALIGN**: HR critical low 41, systolic non-critical low 91; strict `<` / `>` rule kept | §2.4 table, REQ-015 acceptance criteria (4) and (5). This is the value change mentioned in §5.3 and was made together with a risk review (risk register §3.3). |
+| D-02 Alarm life cycle | HIGH latches until acknowledged; ACKNOWLEDGED → RESOLVED when the condition has cleared; MEDIUM/LOW resolve by themselves | REQ-007 acceptance criteria (1)–(7) |
+| D-03 Escalation | Unacknowledged HIGH alarm escalated once after 60 s, repeated alert on the dashboard | New **REQ-025** (Must, RCM-005b) |
+| D-04 REQ-017 trend alert | Decided in the feature-freeze review (`docs/reviews/r3-feature-freeze.md`) | REQ-017 stays Optional until that decision |
+| D-05 Device endpoint | `POST /readings` without user authentication, trusted ward network | §1.3 assumption, REQ-009 acceptance criteria |
+
+Quality check of the v2.1 changes against §5.1:
+- **Singular / verifiable:** REQ-025 has one capability (escalation) with a dashboard part; both parts have their own acceptance criteria and the test split is named in the Verification row.
+- **Consistent:** REQ-006 v2.0 asked for old and new threshold values in the audit entry, which contradicted the data-contract rule that audit details never contain values (§2.5). v2.1 keeps the contract rule and asks for the names of the changed vitals; the implementation (PLN-09) already behaves this way.
+- **Traceable:** the new risks RISK-011 – RISK-013, created by the Sprint 3 control measures (ISO 14971 §7.5), are listed in the Related risks rows of the requirements that control them, so the generated matrix shows their verification state.
