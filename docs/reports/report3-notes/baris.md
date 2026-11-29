@@ -1,0 +1,39 @@
+# Report 3 notes — Barış Bağbekleyen (Project & Standards Lead)
+
+## Work done
+- **Sprint 3 issues PLN-09 … PLN-16** created on GitHub with `create_issues_s3.ps1` (GitHub shows 28.11, planned for 27.11 evening) and task files sent to the team with decisions D-01 … D-05 (D-01 implemented as ALIGN by Ege).
+- **PLN-13 — Compliance Reporter v1** (`tools/trace/trace.py`, ARC-009, REQ-016, RCM-010; branch `feature/PLN-13-reporter-v1`, PR #<fill in>):
+  - `(partial)` tag (`TC-xxx / REQ-xxx (partial): …`) for pytest and Vitest; new status **PARTIAL** that never counts as verified (closes RSK-12);
+  - `--vitest-junit`: real pass/fail for Vitest tests, matched by file and test title;
+  - `--fail-on-failing`: exit 1 when a Must requirement is FAILING, exit 2 when an input file is missing (strict mode only);
+  - RISK → REQ → status chain for all 13 risks (risk IDs also read from `docs/risk/risk-register.md`, so a risk without a requirement is visible);
+  - summary "x/y Must requirements fully verified, z partially".
+- **TC-016 tests** (`tests/test_trace.py`): 11 v0 tests kept and updated, 9 new v1 tests (partial only → PARTIAL, partial + full → OK, failing partial → FAILING, Vitest JUnit parsing incl. a title with quotes, Vitest test missing from JUnit, `--fail-on-failing` exit codes 0/1/2, RISK chain). 20/20 pass.
+- **`.github/workflows/compliance.yml`** (job `compliance`): Python 3.12 + Node 22, pytest and Vitest with JUnit, reporter with `--fail-on-failing`, artifact `traceability-matrix`. Separate from Mert's `ci.yml`.
+- **PLN-16 — SRS v2.1** (`docs/SRS.md`): REQ-025 (escalation, D-03), D-01 thresholds (HR ≤ 40 critical, systolic ≤ 90 non-critical), REQ-007 life cycle (D-02), REQ-009 endpoints without a user token (D-05), REQ-011 hash chain as design note, REQ-006 audit criterion fixed, RISK-011 – RISK-013 linked, decision table §5.4.
+- **`docs/SDP.md` v1.1**: feature-freeze rule after `v0.3` (§2.1) and R3 gate checklist (§2.2).
+- Local result on this branch (29.11, Windows, Python 3.12, Node 25): pytest 372 passed / 1 failed (see problem 4), Vitest 32 passed; reporter: **14/18 Must requirements fully verified, 1 partially; 8/13 risks fully verified**.
+
+## Problems encountered and how they were handled
+| # | Problem | Impact | How it was detected (test, CI, review, analysis) | What we did | Status |
+| - | ------- | ------ | ------------------------------------------------ | ----------- | ------ |
+| 1 | The v0 reporter **ignored every test tagged `(partial)`**: its tag regex expected the colon right after the REQ IDs. On `main` 9 pytest tests of Ege (TC-004, TC-010, TC-024 partial) were invisible in the matrix. | The matrix under-reported verification work and could not separate partial from full verification (RSK-12). | `grep` for `(partial)` over `tests/` before starting, compared with the v0 regex. | New tag pattern with an optional `(partial)` group for pytest and Vitest; covered by `test_partial_tag_is_parsed_from_docstring`. | Resolved |
+| 2 | Design dilemma: the task says "OK if at least one non-partial test passes and none fail". Read literally, a requirement with one passing and one **skipped** test (or a test missing from the JUnit file) would be OK. | A requirement could be shown as verified although part of its tests never ran (RISK-010). | Analysis of the status rules against RCM-010 while implementing. | Kept the stricter v0 rule: every test with an expected result must have passed; otherwise NO RESULT. PARTIAL = all passed but all partial. Documented in the module docstring and the legend; covered by tests. | Resolved (deviation from task text, documented) |
+| 3 | With `--fail-on-failing`, a missing JUnit file would turn all statuses into NO RESULT instead of FAILING, so CI would pass "blind". | A broken test step could hide a FAILING Must requirement. | Analysis while designing the exit codes. | In strict mode a missing SRS or result file exits with **2**; without the flag the v0 behaviour (exit 0) stays. Tested in `test_fail_on_failing_rejects_missing_inputs`. | Resolved |
+| 4 | `tests/test_alarm_service.py::test_background_ticker_runs_and_survives_a_failing_tick` (Ege) **fails 3 of 3 times on my Windows laptop** (`calls["n"] == 0`), but is green in CI on Linux (`main`, PR #24, PR #25). Probably a timing race: a tick that started before the test replaced `service.tick` already sees the new clock and raises the DATA_LOSS alarm. | Locally the reporter correctly shows REQ-003 and REQ-024 as FAILING, so a local matrix differs from the CI matrix. | Full local `pytest` run before starting; re-run of the single test; CI history with `gh run list`. | Not my file: to be reported to Ege with the failing assertion (mentioned in my PR). Decision: the committed `docs/traceability.md` is regenerated in the close-out from CI results, not from a local run. | Open (Ege) |
+| 5 | Dry run of the reporter on `main` + Mert's `feature/PLN-12-dashboard-live` (throw-away worktree, not pushed): 2 Vitest tests fail locally (patient detail on the lazy-loaded route, thresholds panel: element not found), while PR #25 is green in CI. | REQ-006 showed FAILING in the local dry run. | Reporter dry run with `--vitest-junit`. | Will be raised in my review of PR #25 (probably a timeout of `findBy…` with `React.lazy` on a slower machine). The dry run also confirmed that Mert's `(partial)` Vitest tags are read: REQ-004, REQ-014, REQ-022, REQ-023 → PARTIAL. | Open (Mert, review) |
+| 6 | SRS v2.0 REQ-006 asked for the **old and new threshold values** in the audit entry, but the data contract says audit details never contain values (KVKK, RISK-007); Ege implemented the contract (vital names only). | Requirement and implementation contradicted each other; TC-006 could not satisfy both. | Review of REQ-006 against A6.2 and `backend/app/alarm/router.py` while writing v2.1. | SRS v2.1 asks for the names of the changed vitals; recorded in the change history and §5.4. | Resolved |
+| 7 | Issue numbers differed from the task files: expected #15 – #22, real PLN-10 = #17, PLN-13 = #20, PLN-16 = #23, because PR #15 and other numbers were taken in between. | Wrong `Closes #n` would close the wrong issue. | `gh issue list` before writing the PR body. | PR body uses the real numbers (#20; #23 is closed by the close-out PR). | Resolved |
+| 8 | When my branch was built, Mert's PR #25 (frontend live data, CI) and Bahadır's follow-up PR #26 were pushed but **not merged** yet. | The `compliance` job on my PR runs on `main` without Mert's frontend tests; numbers change after his merge. | `git fetch`, `gh pr list` at the start. | Followed the merge order (Mert before me); `git merge origin/main` and a new compliance run before my merge. | Open (merge order) |
+| 9 | Ege's Report 3 notes were removed from `main` ("remove report 3 notes until they are completed", commit 1c79cdc). | Report 3 needs all four notes files. | `git log` on `main`. | Checked again in the close-out (B2.5 step 1). | Open (close-out) |
+| 10 | Local Node is 25, CI uses Node 22. | Possible version-specific differences in Vitest. | `node --version`. | Vitest ran fine locally (32 passed); CI with Node 22 is the reference. | Accepted |
+
+## Time spent
+- Approx. real hours this sprint: <fill in your real hours>
+
+## Open points for Sprint 4
+- Close-out PR `docs/sprint3-closeout`: regenerate `docs/traceability.md` from CI results after all merges, feature-freeze review `docs/reviews/r3-feature-freeze.md` (D-04 decision on REQ-017), `.gitignore`, status tables in `README.md` / `docs/README.md`, tag `v0.3`.
+- Make the `compliance` job a required check in the `protect-main` ruleset once it has been green on `main`.
+- PDF output with the IEC 62304 summary (REQ-016 full scope, R4).
+- Turn the PARTIAL requirements (REQ-004, REQ-014, REQ-022, REQ-023 after PR #25) into full verification with the R4 system tests.
+- Follow up problems 4 and 5 (Windows-only test failures) with Ege and Mert.
