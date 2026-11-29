@@ -32,7 +32,7 @@ PLN-15 (#22). Built on `main` after PR #15 (Bahadır's auth/audit); moved onto `
 | 15 | First end-to-end rerun used a stale backend process (the stop command hit the wrong process). | Misleading run with old data. | Simulator printed `already_paired` and the alarm IDs were the same as before. | Stopped all backend processes by name and restarted cleanly. | Resolved |
 
 ## Time spent
-- Approx. real hours this sprint: <fill in your real hours>
+- Approx. real hours this sprint: 9.5
 
 ## Open points for Sprint 4
 - Team decisions: WebSocket token in access logs (problem 3), audit volume of the 5-s refresh (problem 4).

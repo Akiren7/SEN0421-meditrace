@@ -66,7 +66,7 @@ After the tag `v0.3` (end of R3, 29 Nov 2026) only the following may be merged i
 
 A new feature or a changed requirement after `v0.3` needs an SRS version change, a risk review and the agreement of the whole team, recorded in `docs/reviews/`. The feature-freeze review itself is `docs/reviews/r3-feature-freeze.md`.
 
-### 2.2 R3 gate checklist (status at 29 Nov 2026, before the close-out)
+### 2.2 R3 gate checklist (status at 29 Nov 2026, after the close-out)
 
 | Gate item (R3 plan) | Status | Evidence |
 | --- | --- | --- |
@@ -76,9 +76,9 @@ A new feature or a changed requirement after `v0.3` needs an SRS version change,
 | [x] Persisted alarms, acknowledgement, escalation (REQ-025) | Done | PR #24 (PLN-11), TC-007, TC-025 |
 | [x] Hazard log API and engine hazard events | Done | PR #24 (PLN-14), TC-012 |
 | [x] WebSocket push (server side) | Done | PR #24, TC-004 (partial) |
-| [ ] Dashboard on the real API and live alarms | PR #25 open (PLN-12) | ticked in the close-out after the merge |
-| [ ] CI with PostgreSQL and coverage gates | PR #25 open (PLN-15) | ticked in the close-out after the merge |
-| [ ] Compliance Reporter v1 and compliance workflow | this PR (PLN-13) | `compliance.yml` green on the PR |
+| [x] Dashboard on the real API and live alarms | Done | PR #25 (PLN-12), TC-004/006/007/022/025 (partial) |
+| [x] CI with PostgreSQL and coverage gates | Done | PR #25 (PLN-15), jobs `backend-postgres`, `tests` gates |
+| [x] Compliance Reporter v1 and compliance workflow | Done | PR #27 (PLN-13), TC-016, job `compliance` |
 | [x] SRS v2.1 with the Sprint 3 decisions D-01 – D-05 | Done in this PR | `docs/SRS.md` change history |
 | [x] Escalation decision (RCM-005b) | Decided D-03 → REQ-025 | SRS v2.1, risk register §3.2 |
 

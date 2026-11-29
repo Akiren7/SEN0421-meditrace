@@ -2,7 +2,7 @@
 
 ## Work done
 - **Sprint 3 issues PLN-09 … PLN-16** created on GitHub with `create_issues_s3.ps1` (GitHub shows 28.11, planned for 27.11 evening) and task files sent to the team with decisions D-01 … D-05 (D-01 implemented as ALIGN by Ege).
-- **PLN-13 — Compliance Reporter v1** (`tools/trace/trace.py`, ARC-009, REQ-016, RCM-010; branch `feature/PLN-13-reporter-v1`, PR #<fill in>):
+- **PLN-13 — Compliance Reporter v1** (`tools/trace/trace.py`, ARC-009, REQ-016, RCM-010; branch `feature/PLN-13-reporter-v1`, PR #27):
   - `(partial)` tag (`TC-xxx / REQ-xxx (partial): …`) for pytest and Vitest; new status **PARTIAL** that never counts as verified (closes RSK-12);
   - `--vitest-junit`: real pass/fail for Vitest tests, matched by file and test title;
   - `--fail-on-failing`: exit 1 when a Must requirement is FAILING, exit 2 when an input file is missing (strict mode only);
@@ -29,7 +29,7 @@
 | 10 | Local Node is 25, CI uses Node 22. | Possible version-specific differences in Vitest. | `node --version`. | Vitest ran fine locally (32 passed); CI with Node 22 is the reference. | Accepted |
 
 ## Time spent
-- Approx. real hours this sprint: <fill in your real hours>
+- Approx. real hours this sprint: 7
 
 ## Open points for Sprint 4
 - Close-out PR `docs/sprint3-closeout`: regenerate `docs/traceability.md` from CI results after all merges, feature-freeze review `docs/reviews/r3-feature-freeze.md` (D-04 decision on REQ-017), `.gitignore`, status tables in `README.md` / `docs/README.md`, tag `v0.3`.

@@ -522,7 +522,7 @@ REQ-015 waits for 5 consecutive readings (5 s) before raising a non-critical ala
 | D-01 NEWS2 boundaries | **ALIGN**: HR critical low 41, systolic non-critical low 91; strict `<` / `>` rule kept | §2.4 table, REQ-015 acceptance criteria (4) and (5). This is the value change mentioned in §5.3 and was made together with a risk review (risk register §3.3). |
 | D-02 Alarm life cycle | HIGH latches until acknowledged; ACKNOWLEDGED → RESOLVED when the condition has cleared; MEDIUM/LOW resolve by themselves | REQ-007 acceptance criteria (1)–(7) |
 | D-03 Escalation | Unacknowledged HIGH alarm escalated once after 60 s, repeated alert on the dashboard | New **REQ-025** (Must, RCM-005b) |
-| D-04 REQ-017 trend alert | Decided in the feature-freeze review (`docs/reviews/r3-feature-freeze.md`) | REQ-017 stays Optional until that decision |
+| D-04 REQ-017 trend alert | Decided in the feature-freeze review on 29.11.2026 (`docs/reviews/r3-feature-freeze.md`): **deferred** — not implemented in v1.0 | REQ-017 stays Optional and is reported as NO TEST (deferred) |
 | D-05 Device endpoint | `POST /readings` without user authentication, trusted ward network | §1.3 assumption, REQ-009 acceptance criteria |
 
 Quality check of the v2.1 changes against §5.1:
