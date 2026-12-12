@@ -1,6 +1,6 @@
 # Report 4 notes — Bahadır Duran (Backend & Security Developer)
 
-Branch `feature/PLN-17-load-security` (from `main` 03893c2 = `v0.3`), PR #<n> (reviewer: Mert Eser). Issues PLN-17 (#29) and PLN-22 (#34).
+Branch `feature/PLN-17-load-security` (from `main` 03893c2 = `v0.3`), PR #38 (reviewer: Mert Eser). Issues PLN-17 (#29) and PLN-22 (#34).
 
 ## Work done
 - **Load harness** `tools/perf/load_test.py` (PLN-17): async (`httpx` + `websockets`, no new package). Logs in as `admin`, pairs N simulated devices, sends 1 reading/s per device with the simulator's `normal` profile — **open loop**, so a slow server cannot lower the load — and records the HTTP round trip of every `POST /readings`. At the same time it is logged in as `nurse` on `WS /ws/alarms`, sends planned critical readings (SpO₂ 84, 240 per 10 min, 12 per patient), measures `t_sent` → WebSocket receipt per alarm, acknowledges every HIGH alarm (`POST /alarms/{id}/ack`) and lets the next normal reading end the episode. Raw `.csv` + summary `.json` per run. `tools/perf/README.md` (how to run, what is measured, limitations); helper tests `tests/test_perf_harness.py` (untagged, tests the tool; 33 tests).
