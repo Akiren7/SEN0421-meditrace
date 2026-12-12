@@ -6,6 +6,7 @@ result: PASS
 date: 2026-12-12
 commit: 03893c2
 executed_by: Bahadır Duran
+partial: true         # server side only; the browser part is Mert's TC-004 record
 ---
 
 # TC-004 (server side) — Alarm delivery to the dashboard's WebSocket at 20 patients × 1 reading/s (REQ-004)
