@@ -100,7 +100,7 @@ def pair_device(
     return PairResponse(device_id=body.device_id, patient_id=body.patient_id, status=outcome.value)
 
 
-# Implements REQ-001, REQ-002, REQ-010, REQ-013
+# Implements REQ-001, REQ-002, REQ-010, REQ-013, REQ-018, REQ-019
 # Controls RISK-002, RISK-008
 @router.post("/readings", response_model=IngestResponse, status_code=status.HTTP_201_CREATED)
 def ingest_reading(body: ReadingIn, repo: RepositoryDep, request: Request) -> IngestResponse:
