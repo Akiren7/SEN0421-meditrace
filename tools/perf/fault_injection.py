@@ -30,21 +30,30 @@ threshold or data-loss alarm (``GET /alarms``).
 Output (default ``~/meditrace-fault/<time>``): ``minutes.csv`` (one row per
 minute), ``summary.json``, ``backend.log``, ``env.json`` (throwaway keys).
 
+Requests are sent in parallel by default (``--concurrency 20``: the 20
+readings of one second are in flight at once, like 20 real devices). Use
+``--database-url`` with PostgreSQL: the in-memory development mode shares one
+SQLite connection between threads and is not safe for parallel requests
+(found in the TC-018 load test, R4).
+
 Usage::
 
-    python tools/perf/fault_injection.py --port 8001            # 1 hour
+    python tools/perf/fault_injection.py --port 8001 --database-url postgresql+psycopg://...  # 1 hour
     python tools/perf/fault_injection.py --port 8001 --minutes 1
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import csv
 import json
+import os
 import random
 import secrets
 import sys
 import time
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -108,12 +117,36 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901, PLR0915 - one linear te
             f.write(line + "\n")
 
     env = {"DEMO_USERS": "1", "DEMO_PASSWORD": secrets.token_urlsafe(16)}  # in-memory development mode
-    if args.database_url:
-        env["DATABASE_URL"] = args.database_url
+    if args.database_url:  # a persistent database needs fixed keys (throwaway, this run only)
+        env.update({
+            "DATABASE_URL": args.database_url,
+            "DATA_KEY": base64.b64encode(os.urandom(32)).decode(),
+            "INDEX_KEY": base64.b64encode(os.urandom(32)).decode(),
+            "JWT_SECRET": secrets.token_urlsafe(48),
+        })
     (out / "env.json").write_text(json.dumps(env, indent=2))
+    environment = environment_info(args, env)  # at the start: the commit under test
+    environment["database"] = "PostgreSQL (DATABASE_URL)" if args.database_url else "in-memory SQLite"
+    environment["concurrency"] = args.concurrency
     backend = Backend(out, args.port, env, args.python, log)
     startup = backend.start()
-    http = httpx.Client(base_url=backend.url, timeout=10)
+    http = httpx.Client(base_url=backend.url, timeout=10,
+                        limits=httpx.Limits(max_connections=args.concurrency + 5))
+    pool = ThreadPoolExecutor(max_workers=args.concurrency) if args.concurrency > 1 else None
+
+    def send(body: bytes | dict) -> tuple[str, int | None]:
+        """One POST /readings; returns ``("201 accepted" | "422" | "error X", status)``."""
+        try:
+            if isinstance(body, bytes):
+                r = http.post("/readings", content=body, headers={"Content-Type": "application/json"})
+            else:
+                r = http.post("/readings", json=body)
+        except httpx.HTTPError as exc:
+            return f"error {type(exc).__name__}", None
+        label = str(r.status_code)
+        if r.status_code == 201:
+            label += " " + r.json().get("status", "?")
+        return label, r.status_code
 
     def headers(user: str) -> dict:
         r = http.post("/auth/login", json={"username": user, "password": env["DEMO_PASSWORD"]})
@@ -157,6 +190,7 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901, PLR0915 - one linear te
 
     while time.monotonic() < end:
         faulty_devices = set(rng.sample(range(len(devices)), FAULTY_PER_SECOND))
+        batch = []
         for i, device in enumerate(devices):
             if i in faulty_devices:
                 kind = FAULT_TYPES[fault_counter % len(FAULT_TYPES)]
@@ -166,22 +200,17 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901, PLR0915 - one linear te
                 kind = "valid"
                 body = {"device_id": device, "timestamp": iso(utc_now()), **normal(rng)}
             sent[kind] += 1
-            try:
-                if isinstance(body, bytes):
-                    r = http.post("/readings", content=body, headers={"Content-Type": "application/json"})
-                else:
-                    r = http.post("/readings", json=body)
-                label = str(r.status_code)
-                if r.status_code == 201:
-                    label += " " + r.json().get("status", "?")
-                    if kind == "valid":
-                        last_ts[device] = body["timestamp"]
-                if r.status_code >= 500:
-                    five_xx += 1
-                statuses[kind][label] += 1
-            except httpx.HTTPError as exc:
+            batch.append((kind, body, device))
+        # --concurrency 20: all devices of this second in flight at once, like 20 real devices.
+        results = list(pool.map(lambda item: send(item[1]), batch)) if pool else [send(b) for _, b, _ in batch]
+        for (kind, body, device), (label, code) in zip(batch, results, strict=True):
+            statuses[kind][label] += 1
+            if code is None:
                 transport_errors += 1
-                statuses[kind][f"error {type(exc).__name__}"] += 1
+            elif code >= 500:
+                five_xx += 1
+            if kind == "valid" and label == "201 accepted":
+                last_ts[device] = body["timestamp"]
         if not backend.alive():
             alive_checks_failed += 1
             log(f"CRASH: backend exited with code {backend.proc.returncode}")
@@ -194,6 +223,8 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901, PLR0915 - one linear te
         time.sleep(max(0.0, next_tick - time.monotonic()))
     duration = time.monotonic() - start
     minute_row()
+    if pool:
+        pool.shutdown()
     log(f"sending finished after {duration / 60:.1f} min: {sum(sent.values())} readings")
 
     # --- checks (immediately, before a 10 s silence could raise DATA_LOSS) ---
@@ -234,7 +265,7 @@ def run(args: argparse.Namespace) -> int:  # noqa: C901, PLR0915 - one linear te
         "valid_forwarded_no_data_loss": not any(a["kind"] == "DATA_LOSS" for a in alarms),
     }
     summary = {
-        "tc": "TC-019", "req": "REQ-019", "out": str(out), "environment": environment_info(args, env),
+        "tc": "TC-019", "req": "REQ-019", "out": str(out), "environment": environment,
         "database": "PostgreSQL" if args.database_url else "in-memory SQLite (development mode)",
         "planned_minutes": args.minutes, "duration_s": round(duration, 1), "startup_s": round(startup, 2),
         "readings_sent": sum(sent.values()), "faulty_sent": sum(v for k, v in sent.items() if k != "valid"),
@@ -257,6 +288,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--patients", type=int, default=20)
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--seed", type=int, default=19)
+    parser.add_argument("--concurrency", type=int, default=20,
+                        help="requests in flight at once (20 = one per device, like real devices; 1 = sequential)")
     parser.add_argument("--out", help="output folder (default ~/meditrace-fault/<time>)")
     parser.add_argument("--database-url", help="optional persistent database (default: in-memory)")
     parser.add_argument("--python", default=sys.executable)
