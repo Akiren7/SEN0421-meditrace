@@ -1,0 +1,13 @@
+{
+  "alarms_sent": 60,
+  "http_201": 60,
+  "alarms_raised": 60,
+  "alarms_shown": 60,
+  "within_3s": 60,
+  "share_within_3s": 1,
+  "p50_ms": 601,
+  "p95_ms": 993,
+  "p99_ms": 1016,
+  "max_ms": 1016,
+  "min_ms": 52
+}
