@@ -1,0 +1,116 @@
+{
+  "tc": "TC-019",
+  "req": "REQ-019",
+  "environment": {
+    "os": "Linux-6.18.44-fc-v1607-x86_64-with-glibc2.39",
+    "machine": "x86_64",
+    "processor": "x86_64",
+    "cpu_count": 4,
+    "python": "3.12.3",
+    "database": "PostgreSQL (DATABASE_URL)",
+    "patients": 20,
+    "commit": "598e703 (backend code = v0.3 03893c2)",
+    "concurrency": 20
+  },
+  "database": "PostgreSQL",
+  "planned_minutes": 60.0,
+  "duration_s": 3600.0,
+  "startup_s": 1.2,
+  "readings_sent": 72000,
+  "faulty_sent": 7200,
+  "per_type": {
+    "valid": {
+      "sent": 64800,
+      "expected": "201 accepted",
+      "responses": {
+        "201 accepted": 64800
+      }
+    },
+    "out_of_range": {
+      "sent": 900,
+      "expected": "201 invalid",
+      "responses": {
+        "201 invalid": 900
+      }
+    },
+    "sys_le_dia": {
+      "sent": 900,
+      "expected": "201 invalid",
+      "responses": {
+        "201 invalid": 900
+      }
+    },
+    "wrong_type": {
+      "sent": 900,
+      "expected": "422",
+      "responses": {
+        "422": 900
+      }
+    },
+    "missing_field": {
+      "sent": 900,
+      "expected": "422",
+      "responses": {
+        "422": 900
+      }
+    },
+    "extra_field": {
+      "sent": 900,
+      "expected": "422",
+      "responses": {
+        "422": 900
+      }
+    },
+    "unknown_device": {
+      "sent": 900,
+      "expected": "422",
+      "responses": {
+        "422": 900
+      }
+    },
+    "broken_json": {
+      "sent": 900,
+      "expected": "422",
+      "responses": {
+        "422": 900
+      }
+    },
+    "duplicate_ts": {
+      "sent": 900,
+      "expected": "not specified",
+      "responses": {
+        "201 accepted": 900
+      }
+    }
+  },
+  "five_xx": 0,
+  "transport_errors": 0,
+  "tracebacks_in_backend_log": 0,
+  "alive_at_end": true,
+  "stop": {
+    "method": "SIGINT",
+    "graceful": true,
+    "exit_code": 0,
+    "stop_seconds": 0.47
+  },
+  "stored_valid": 65700,
+  "stored_invalid": 1800,
+  "hazard_events": {
+    "UNPAIRED_DEVICE": 900,
+    "IMPLAUSIBLE_VALUE": 1800
+  },
+  "alarms": {},
+  "checks": {
+    "no_crash": true,
+    "no_5xx": true,
+    "valid_all_accepted": true,
+    "valid_all_stored": true,
+    "implausible_all_invalid": true,
+    "implausible_hazard_per_reading": true,
+    "malformed_all_4xx": true,
+    "unpaired_hazard_per_reading": true,
+    "invalid_not_forwarded_no_threshold_alarm": true,
+    "valid_forwarded_no_data_loss": true
+  },
+  "verdict": "PASS"
+}

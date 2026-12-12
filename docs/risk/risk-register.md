@@ -253,7 +253,7 @@ Rule (plan §6): a residual value below the initial one is claimed only where th
 | Risk | Initial | Final residual | Verification evidence (v1.0) | Evaluation |
 | --- | --- | --- | --- | --- |
 | RISK-001 | 4×3 = 12 U | 4×1 = 4 A *(pending TC-024)* | TC-003 (engine, service, API); TC-019 run (0 false DATA_LOSS in 1 h); TC-024 reload tests; TC-024 soak + restart record (≈ 00:00) | Acceptable once the soak record passes; otherwise 4×2 ALARP with justification |
-| RISK-002 | 3×4 = 12 U | **3×2 = 6 ALARP** | TC-002, TC-012, TC-019 record | **Accepted as ALARP** (decision below) |
+| RISK-002 | 3×4 = 12 U | **3×2 = 6 ALARP** | TC-002, TC-012, TC-019 record (PostgreSQL, 20 parallel senders: PASS) | **Accepted as ALARP** (decision below) |
 | RISK-003 | 4×2 = 8 ALARP | 4×1 = 4 A *(pending TC-004)* | WebSocket push tests (server + dashboard); TC-004 records (Bahadır, Mert) | Acceptable if TC-004 passes; otherwise 4×2 ALARP with justification |
 | RISK-004 | 4×2 = 8 ALARP | 4×1 = 4 A | TC-006 (API + dashboard), TC-009 role matrix | Acceptable |
 | RISK-005 | 3×3 = 9 ALARP | 3×1 = 3 A | TC-005, TC-007, TC-015, TC-025 (server + dashboard), TC-022 walkthrough | Acceptable (lowered in v4.0) |

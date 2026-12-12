@@ -12,7 +12,7 @@
 - **PLN-18 — fault injection TC-019 / REQ-019:** `tools/perf/fault_injection.py` (commits a971568, 598e703): 1 h, 20 devices × 1 Hz sent in parallel, exactly 10 % faulty readings in eight types (out of range, systolic ≤ diastolic, wrong types, missing fields, extra fields, unknown device, broken JSON, duplicate timestamps). Record `docs/test/results/TC-019-fault-injection.md` with the per-minute CSV.
   - Run 1 (in-memory, sequential): PASS.
   - Run 2 (PostgreSQL, 20 parallel senders): PASS, with identical counts: 72 000 readings, 0 crashes, 0 5xx, 64 800/64 800 valid accepted and stored, 1 800/1 800 IMPLAUSIBLE_VALUE, 4 500/4 500 malformed → 422, 900/900 UNPAIRED_DEVICE, 0 alarms.
-  - The raw data of both runs was lost with the cloud workspace (problem 13), so the record is based on **run 3** (PostgreSQL, 19:46–20:46): <run 3 result>.
+  - The raw data of both runs was lost with the cloud workspace (problem 13), so the record is based on **run 3** (PostgreSQL, 20 parallel senders, 19:46–20:46): **PASS** with the same counts, RSS stable 93–95 MB.
 - **PLN-23 — flaky ticker test (RSK-34):** `test_background_ticker_runs_and_survives_a_failing_tick` now replaces `tick` before start-up and waits (polling, timeout) for ≥ 2 ticks and the alarm. Linux 20/20 (the old version also passed 20/20 on Linux). On my Windows laptop: **20/20 passed**; before the fix, Barış's laptop failed 3/3 runs and Bahadır's 10/10 on `main`. Commit 92c344f.
 - **Flaky hazard test (REQ-012):** fixed after Barış's review (problem 10). Commit a4d2079.
 - **PLN-20 — risk register v4.0** (commit 7f1cb33): final residual of RISK-001 … RISK-013 with the test names and records.
