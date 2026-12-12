@@ -22,6 +22,8 @@ python simulator/simulator.py --patients 5 --password dev-demo
 
 API docs: http://localhost:8000/docs (use **Authorize** with the `access_token` from `POST /auth/login`).
 
+> **Limitation of the in-memory mode (found 12.12.2026, PLN-17):** it shares **one** SQLite connection between all threads (`StaticPool`). Requests that arrive at the same time corrupt each other's transactions — HTTP 500 and false "device not paired" (422) answers. The sequential simulator and one dashboard rarely trigger it; parallel senders (load or fault-injection tools) do. For load tests, the soak test and the demo with many patients use PostgreSQL (`docker compose up`) — see `tools/perf/README.md`.
+
 ## Environment variables
 
 | Variable | Meaning |
@@ -38,6 +40,14 @@ Docker Compose (PostgreSQL 16) reads the same variables from `.env` (copy `.env.
 ## API and roles (Sprint 3)
 
 `POST /auth/login` (public) → bearer token · `GET /auth/me` (any role) · `POST /devices/pair` (Admin) · `POST /readings` (device endpoint, no user token — D-05) · `GET /patients`, `GET /patients/{id}/readings` (Doctor, Nurse) · `GET /audit` (Auditor). Alarm, threshold and hazard endpoints: see the alarm service. Every role check and every access to patient data is written to the append-only audit log (ADR-002).
+
+## Audit hash anchor (Sprint 4, PLN-22)
+
+`python -m app.audit.verify` verifies the audit hash chain and prints its head, `<id>:<entry_hash>`, which is written down outside the database (release notes, operations note). `--anchor <id>:<entry_hash>` checks a written-down anchor later; `--json` for machine-readable output. Run it with the same environment as the API, e.g. `docker compose exec api python -m app.audit.verify`. Exit code 0 intact, 1 broken or anchor mismatch, 2 configuration error (ADR-002 §4).
+
+## Performance (Sprint 4, PLN-17)
+
+Load harness and encryption benchmark: `tools/perf/README.md`; results in `docs/test/results/` (TC-018, TC-004 server side, TC-020).
 
 ## Tests
 
