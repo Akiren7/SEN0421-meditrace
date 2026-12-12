@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Document ID | MT-SDP |
-| Version | 1.1 |
-| Date | 2026-11-29 |
+| Version | 1.2 |
+| Date | 2026-12-12 |
 | Author | Barış Bağbekleyen (Project & Standards Lead) |
 | Standard | IEC 62304:2006+A1:2015 §5.1 (software development planning) |
 | Related documents | `docs/SRS.md` (MT-SRS), `docs/risk/` (risk management plan and register), `docs/test/test-plan.md` (test plan), `docs/traceability.md` (generated) |
@@ -26,13 +26,13 @@ MediTrace is **Class B** (IEC 62304 §4.3): its failure can contribute to a haza
 | --- | --- | --- |
 | §4.3 Safety classification | Yes | Class B decision and assumption recorded (Progress Report 1, risk file) |
 | §5.1 Development planning | Yes | This document |
-| §5.2 Requirements analysis | Yes | `docs/SRS.md` v2.0 with acceptance criteria |
+| §5.2 Requirements analysis | Yes | `docs/SRS.md` v2.2 with acceptance criteria |
 | §5.3 Architectural design | Yes | Architecture ARC-001 – ARC-009, SOUP list, data contract; frozen at the end of R2 |
 | §5.4 Detailed design | §5.4.1 (units) yes; §5.4.2+ only Class C | Units identified for all items; **detailed design only for ARC-002 Ingestion & Validation and ARC-003 Alarm Engine** (team decision for safety-critical items) |
 | §5.5 Unit implementation and verification | Yes | pytest / Vitest unit tests, PR review, coverage targets (§8) |
 | §5.6 Integration and integration testing | Yes | API-level integration tests in CI (R3) |
-| §5.7 System testing | Yes | Load, soak, fault-injection and usability tests (R4) |
-| §5.8 Release | Yes | Release notes, known anomalies, tag `v1.0` (R4) |
+| §5.7 System testing | Yes | Load, soak, fault-injection and usability tests (R4), each run recorded in `docs/test/results/TC-xxx-*.md` and read by the Compliance Reporter |
+| §5.8 Release | Yes | Release notes with known anomalies, compliance report PDF from CI, tag `v1.0` and GitHub release (R4) |
 | §7 Software risk management | Yes | ISO 14971 risk management plan and register (`docs/risk/`) |
 | §8 Configuration management | Yes | Git/GitHub, protected `main`, pinned SOUP list (§6) |
 | §9 Problem resolution | Yes | GitHub Issues with the "Bug / anomaly" template (§7) |
@@ -81,6 +81,33 @@ A new feature or a changed requirement after `v0.3` needs an SRS version change,
 | [x] Compliance Reporter v1 and compliance workflow | Done | PR #27 (PLN-13), TC-016, job `compliance` |
 | [x] SRS v2.1 with the Sprint 3 decisions D-01 – D-05 | Done in this PR | `docs/SRS.md` change history |
 | [x] Escalation decision (RCM-005b) | Decided D-03 → REQ-025 | SRS v2.1, risk register §3.2 |
+
+### 2.3 R4 gate checklist and release criteria (status at 12 Dec 2026, before the release close-out)
+
+Gate items of Sprint 4 (issues PLN-17 – PLN-24, created 12.12.2026; tag `v0.3` pushed on 03893c2). Each item is ticked in the release close-out PR with its evidence.
+
+| Gate item (R4 plan) | Owner | Status (12.12.2026) | Evidence |
+| --- | --- | --- | --- |
+| [ ] TC-018 ingestion latency, TC-004 server-side alarm latency, TC-020 full benchmark | Bahadır (PLN-17) | In progress | `docs/test/results/TC-018-*.md`, `TC-004-*.md`, `TC-020-*.md` |
+| [ ] TC-019 fault injection (1 h, 10 % malformed), TC-024 soak 8 h + restart | Ege (PLN-18) | Soak started 12.12; record after it ends (≈ 00:00) | `docs/test/results/TC-019-*.md`, `TC-024-*.md` |
+| [ ] TC-022 walkthrough, TC-023 / TC-014 laptop chart test, TC-004 browser side, demo video | Mert (PLN-19) | In progress | `docs/test/results/TC-022-*.md`, `TC-023-*.md`, `TC-004-*.md` |
+| [ ] Residual risk evaluation RISK-001 – RISK-013, risk management report | Ege (PLN-20) | In progress | `docs/risk/` |
+| [x] Compliance report PDF and system-test records in the reporter | Barış (PLN-21) | Done in this PR | `tools/trace/pdf.py`, TC-016, artifact `compliance-report` |
+| [ ] `compliance` as a required status check of `protect-main` | Barış (repository owner) | To be set in GitHub → Settings → Rules before the merges | ruleset `protect-main` |
+| [ ] Security follow-ups: Docker image digests, audit hash anchor, WebSocket token decision, final SOUP | Bahadır (PLN-22) | In progress | `docs/architecture/soup.md`, ADR-002 |
+| [ ] Platform-dependent tests fixed or explained (RSK-34) | Ege, Mert (PLN-23) | In progress | PRs of PLN-23 |
+| [ ] Release notes, matrix and PDF at `v1.0`, tag and GitHub release, final submission | Barış (PLN-24) | After the merges and the TC-024 record | `docs/release-notes-v1.0.md` |
+
+Release criteria for `v1.0` (feature-freeze review §4) and their status before the close-out. A criterion that is not met by the release is **not** hidden: it is listed as a known limitation with the reason in the release notes.
+
+| # | Release criterion | Status (12.12.2026) | Evidence / what is missing |
+| - | ----------------- | ------------------- | -------------------------- |
+| 1 | Every Must requirement OK in the CI-generated matrix (no PARTIAL, no NO TEST) | Open | At `v0.3`: 16/18 Must OK; REQ-004 PARTIAL (needs TC-004 records), REQ-019 NO TEST (needs TC-019 record **and** an `Implements REQ-019` tag — none exists in the code, found 12.12.2026) |
+| 2 | No open high-impact defect; Windows-only test failures explained or fixed | Open | PLN-23 (ticker test, two Vitest timeouts) |
+| 3 | Residual risk evaluation of RISK-001 – RISK-013 (acceptable, or ALARP with justification) | Open | PLN-20 |
+| 4 | SOUP list complete and pinned, incl. Docker image digests | Open | PLN-22; tool-only SOUP pinned in `tools/requirements.txt` (this PR) |
+| 5 | Compliance report PDF generated in CI (REQ-016 full scope) | **Met by this PR** once merged | job `compliance`, artifact `compliance-report` |
+| 6 | Tag `v1.0` on a `main` commit with green CI (`tests`, `backend-postgres`, `frontend`, `compliance`) | At the close-out | — |
 
 ---
 
@@ -140,7 +167,8 @@ Independent review pairs (IEEE 1012): Barış reviews Bahadır · Bahadır revie
 | React + TypeScript (Vite), Vitest | Monitoring dashboard and its tests |
 | pytest | Unit and integration tests |
 | Git, GitHub (Issues, Pull Requests, rulesets) | Version control, review, problem resolution |
-| GitHub Actions | Continuous integration (`tests` job) |
+| GitHub Actions | Continuous integration: `ci.yml` (jobs `tests`, `backend-postgres`, `frontend`) and `compliance.yml` (job `compliance`: matrix and PDF) |
+| ReportLab 5.1.3 (tool-only SOUP, `tools/requirements.txt`) | PDF output of the Compliance Reporter; used in CI only, never at runtime |
 | Docker Compose | Local start of backend, database and dashboard |
 
 ---
@@ -149,11 +177,11 @@ Independent review pairs (IEEE 1012): Barış reviews Bahadır · Bahadır revie
 
 1. **Configuration items:** all source code, tests, documents in `docs/`, CI workflows, issue templates and the SOUP list are kept in the Git repository `Akiren7/SEN0421-meditrace`. Progress reports are stored in `docs/reports/`.
 2. **Branching:** `main` holds the integrated, reviewed state. Work is done on short-lived branches `feature/<PLN-id or REQ-id>-<short-name>` or `fix/<issue-number>-<short-name>`. Nobody commits to `main` directly.
-3. **Ruleset `protect-main`:** changes reach `main` only through a pull request with **at least 1 approval**; force pushes and branch deletion are blocked. (Introduced after RSK-09: before the ruleset a direct push to `main` was possible; the rule was verified by a rejected test push, error GH013.)
+3. **Ruleset `protect-main`:** changes reach `main` only through a pull request with **at least 1 approval**; force pushes and branch deletion are blocked. (Introduced after RSK-09: before the ruleset a direct push to `main` was possible; the rule was verified by a rejected test push, error GH013.) From Sprint 4 the job **`compliance`** is a **required status check** (PLN-21): a pull request cannot be merged while a Must requirement is FAILING, a result file is missing or a test record is malformed.
 4. **Merge method:** "Create a merge commit" (no squash), so that individual `REQ-xxx:` commits remain visible in the history.
 5. **Commit and ID conventions:** commit messages start with the traced ID (`REQ-015: …`, `PLN-02: …`) or with `docs:`, `test:`, `chore:`. Each member commits with their own Git identity. IDs (REQ, RISK, RCM, ARC, TC, RSK, PLN) are never renumbered. Traceability tags in code and tests: `# Implements REQ-xxx`, `# Controls RISK-xxx`, test docstring / test name `TC-xxx / REQ-xxx: …`.
-6. **SOUP (§8.1.2):** every third-party package is listed with a pinned version in `backend/requirements.txt` (pinned in Sprint 2, PLN-08); frontend packages are pinned by `frontend/package-lock.json`. A new SOUP item is added only via a PR that names it in the description; only the backend owner edits `backend/requirements.txt`.
-7. **Release identification:** Git tags `v0.x` at the end of each sprint (`v0.2` end of R2, `v0.3` end of R3) and `v1.0` for the release in R4. The generated `docs/traceability.md` is regenerated before every tag.
+6. **SOUP (§8.1.2):** every third-party package is listed with a pinned version in `backend/requirements.txt` (pinned in Sprint 2, PLN-08); frontend packages are pinned by `frontend/package-lock.json`. A new SOUP item is added only via a PR that names it in the description; only the backend owner edits `backend/requirements.txt`. Tool-only packages that never run in the product (Sprint 4: ReportLab for the compliance PDF) are pinned in `tools/requirements.txt`, owned by the Project & Standards Lead, and listed as tools in the SOUP list.
+7. **Release identification:** Git tags `v0.x` at the end of each sprint (`v0.2` end of R2, `v0.3` end of R3) and `v1.0` for the release in R4, with a GitHub release whose notes are `docs/release-notes-v1.0.md`. The generated `docs/traceability.md` and the compliance report PDF are regenerated before every tag; the PDF names the version (`git describe`) and commit it was built from.
 8. **Secrets:** no real keys, passwords or patient data are committed. Configuration secrets come from environment variables (`.env` is git-ignored).
 
 ---
@@ -175,7 +203,7 @@ The detailed test plan is maintained by the Frontend & Test Lead in **`docs/test
 
 - **Levels:** unit tests (pytest, Vitest) → API integration tests → system tests (load, soak, fault injection, usability walkthrough).
 - **Naming:** test case TC-xxx verifies REQ-xxx with the same number; every test carries the `TC-xxx / REQ-xxx` tag so the Compliance Reporter can trace it.
-- **Continuous integration:** the GitHub Actions workflow `ci.yml` (jobs `tests` and `frontend`) runs all tests on every pull request and on `main`; the separate workflow `compliance.yml` (job `compliance`, from Sprint 3) builds the traceability matrix from the real pytest and Vitest results and fails when a Must requirement is FAILING. A PR is merged only with a green CI.
+- **Continuous integration:** the GitHub Actions workflow `ci.yml` (jobs `tests` and `frontend`) runs all tests on every pull request and on `main`; the separate workflow `compliance.yml` (job `compliance`, from Sprint 3) builds the traceability matrix from the real pytest and Vitest results and, from Sprint 4, from the system and manual test records in `docs/test/results/`; it also writes the compliance report PDF and fails when a Must requirement is FAILING or a record is malformed. A PR is merged only with a green CI.
 - **Reviews:** every PR is reviewed by the assigned independent reviewer (§3), who checks CI, tags, file scope and the notes file and leaves at least one real comment.
 - **Integrity levels (IEEE 1012, team decision):**
 
@@ -204,3 +232,4 @@ Software risk management (IEC 62304 §7) follows ISO 14971 and is owned by the R
 | --- | --- | --- | --- |
 | 1.0 | 2026-11-14 | Barış Bağbekleyen | First version (PLN-02, Sprint 2). |
 | 1.1 | 2026-11-29 | Barış Bağbekleyen | R3 gate checklist (§2.2) and feature-freeze rule after `v0.3` (§2.1); compliance workflow and `(partial)` rule in the verification strategy (§8) (PLN-16). |
+| 1.2 | 2026-12-12 | Barış Bağbekleyen | R4 gate checklist and release criteria with status (§2.3); `compliance` as required status check (§6.3); tool-only SOUP `tools/requirements.txt` (§6.6); release identification with GitHub release and PDF (§6.7); test records and PDF in the verification strategy (§8); §1.3 table updated (PLN-21). |
