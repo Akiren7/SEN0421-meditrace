@@ -1,0 +1,90 @@
+{
+  "tool": "tools/perf/load_test.py",
+  "label": "sqlitefile",
+  "database": "SQLite file (dummy keys), uvicorn on the host",
+  "started_at": "2026-12-12T12:49:45+00:00",
+  "finished_at": "2026-12-12T12:51:45+00:00",
+  "config": {
+    "url": "http://127.0.0.1:8011",
+    "patients": 20,
+    "rate_per_patient_hz": 1.0,
+    "duration_s": 120.0,
+    "alarms_planned": 40,
+    "critical_spo2": 84,
+    "warmup_s": 10.0,
+    "cooldown_s": 15.0,
+    "percentile_method": "nearest rank"
+  },
+  "environment": {
+    "commit": "03893c2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+    "logical_cpus": 12,
+    "python": "3.12.10"
+  },
+  "readings": {
+    "sent": 2400,
+    "status_counts": {
+      "201": 2400
+    },
+    "offered_rate_per_s": 20.17,
+    "rtt_ms_all": {
+      "count": 2400,
+      "mean": 177.55,
+      "p50": 178.31,
+      "p95": 334.58,
+      "p99": 361.91,
+      "max": 395.44
+    },
+    "rtt_ms_201": {
+      "count": 2400,
+      "mean": 177.55,
+      "p50": 178.31,
+      "p95": 334.58,
+      "p99": 361.91,
+      "max": 395.44
+    },
+    "schedule_lag_ms": {
+      "count": 2400,
+      "mean": 7.53,
+      "p50": 8.76,
+      "p95": 19.12,
+      "p99": 22.36,
+      "max": 25.23
+    },
+    "criterion": "REQ-018: p95 <= 200 ms (HTTP round trip of every POST /readings)",
+    "pass": false
+  },
+  "alarms": {
+    "injected": 40,
+    "received": 40,
+    "missing": 0,
+    "unmatched_high_messages": 0,
+    "latency_ms": {
+      "count": 40,
+      "mean": 178.76,
+      "p50": 163.39,
+      "p95": 316.45,
+      "p99": 335.33,
+      "max": 335.33
+    },
+    "within_3s": 40,
+    "share_within_3s": 1.0,
+    "criterion": "REQ-004 (server side): >= 99 % of alarms received on WS /ws/alarms <= 3 s after t_sent",
+    "pass": false,
+    "ack_status_counts": {
+      "200": 40
+    },
+    "ack_ms": {
+      "count": 40,
+      "mean": 46.76,
+      "p50": 30.23,
+      "p95": 127.95,
+      "p99": 209.21,
+      "max": 209.21
+    },
+    "ws_reconnects": 0
+  },
+  "errors": []
+}

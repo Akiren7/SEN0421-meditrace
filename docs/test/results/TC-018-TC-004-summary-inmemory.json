@@ -1,0 +1,116 @@
+{
+  "tool": "tools/perf/load_test.py",
+  "label": "inmemory",
+  "database": "SQLite in-memory (development mode, StaticPool), uvicorn on the host without --reload",
+  "started_at": "2026-12-12T12:38:06+00:00",
+  "finished_at": "2026-12-12T12:48:18+00:00",
+  "config": {
+    "url": "http://127.0.0.1:8010",
+    "patients": 20,
+    "rate_per_patient_hz": 1.0,
+    "duration_s": 600.0,
+    "alarms_planned": 240,
+    "critical_spo2": 84,
+    "warmup_s": 10.0,
+    "cooldown_s": 15.0,
+    "percentile_method": "nearest rank"
+  },
+  "environment": {
+    "commit": "03893c2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+    "logical_cpus": 12,
+    "python": "3.12.10"
+  },
+  "readings": {
+    "sent": 12000,
+    "status_counts": {
+      "201": 1922,
+      "422": 8,
+      "500": 14,
+      "ConnectError": 10052,
+      "ReadError": 4
+    },
+    "offered_rate_per_s": 20.03,
+    "rtt_ms_all": {
+      "count": 12000,
+      "mean": 1717.79,
+      "p50": 2038.28,
+      "p95": 2060.53,
+      "p99": 2068.34,
+      "max": 2083.85
+    },
+    "rtt_ms_201": {
+      "count": 1922,
+      "mean": 47.11,
+      "p50": 44.54,
+      "p95": 75.29,
+      "p99": 105.23,
+      "max": 307.44
+    },
+    "schedule_lag_ms": {
+      "count": 12000,
+      "mean": 6.45,
+      "p50": 6.88,
+      "p95": 19.41,
+      "p99": 24.38,
+      "max": 29.01
+    },
+    "criterion": "REQ-018: p95 <= 200 ms (HTTP round trip of every POST /readings)",
+    "pass": false
+  },
+  "alarms": {
+    "injected": 240,
+    "received": 36,
+    "missing": 204,
+    "unmatched_high_messages": 0,
+    "latency_ms": {
+      "count": 36,
+      "mean": 43.86,
+      "p50": 43.0,
+      "p95": 65.04,
+      "p99": 68.44,
+      "max": 68.44
+    },
+    "within_3s": 36,
+    "share_within_3s": 0.15,
+    "criterion": "REQ-004 (server side): >= 99 % of alarms received on WS /ws/alarms <= 3 s after t_sent",
+    "pass": false,
+    "ack_status_counts": {
+      "200": 36,
+      "none": 204
+    },
+    "ack_ms": {
+      "count": 36,
+      "mean": 14.42,
+      "p50": 14.34,
+      "p95": 23.18,
+      "p99": 28.73,
+      "max": 28.73
+    },
+    "ws_reconnects": 0
+  },
+  "errors": [
+    "POST /readings SIM-P013: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P006: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P002: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P003: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P013: HTTP 422 {\"detail\":\"device SIM-DEV-013 is not paired with a patient\"}",
+    "POST /readings SIM-P009: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P017: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P018: HTTP 422 {\"detail\":\"device SIM-DEV-018 is not paired with a patient\"}",
+    "POST /readings SIM-P010: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P016: HTTP 422 {\"detail\":\"device SIM-DEV-016 is not paired with a patient\"}",
+    "POST /readings SIM-P018: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P020: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P016: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P003: HTTP 422 {\"detail\":\"device SIM-DEV-003 is not paired with a patient\"}",
+    "POST /readings SIM-P017: HTTP 422 {\"detail\":\"device SIM-DEV-017 is not paired with a patient\"}",
+    "POST /readings SIM-P018: HTTP 422 {\"detail\":\"device SIM-DEV-018 is not paired with a patient\"}",
+    "POST /readings SIM-P018: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P019: HTTP 422 {\"detail\":\"device SIM-DEV-019 is not paired with a patient\"}",
+    "POST /readings SIM-P016: HTTP 500 Internal Server Error",
+    "POST /readings SIM-P009: HTTP 422 {\"detail\":\"device SIM-DEV-009 is not paired with a patient\"}"
+  ]
+}
