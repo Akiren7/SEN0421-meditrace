@@ -350,27 +350,47 @@ def test_threshold_override_survives_a_restart(settings, clock):
 # ---------------------------------------------------------------------------
 
 
+def wait_until(condition, timeout: float = 10.0) -> bool:
+    """Poll ``condition`` until it is true or ``timeout`` seconds have passed."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.01)
+    return condition()
+
+
 def test_background_ticker_runs_and_survives_a_failing_tick(settings, clock):
-    """TC-003 / REQ-003, REQ-024: the 1 Hz background task calls tick, and a failing tick does not stop it."""
-    with running(settings, clock, tick_interval=0.01) as (app, client, service, _):
-        pair(app)
-        post(client, 0)
-        calls = {"n": 0}
-        real_tick = service.tick
+    """TC-003 / REQ-003, REQ-024: the 1 Hz background task calls tick, and a failing tick does not stop it.
 
-        def flaky_tick(now=None):
-            calls["n"] += 1
-            if calls["n"] == 1:
-                raise RuntimeError("simulated failure")
-            return real_tick(now)
+    PLN-23 / RSK-34: ``tick`` is replaced *before* start-up, so every call of the
+    background task goes through ``flaky_tick`` (before, a real tick already in
+    flight could raise the alarm and end the wait with 0 counted calls - flaky on
+    Windows). The test waits for >= 2 calls and the alarm instead of a fixed sleep.
+    """
+    app = create_app(settings)
+    service = app.state.alarm_service
+    service.clock = clock
+    service.tick_interval = 0.01
+    calls = {"n": 0}
+    real_tick = service.tick
 
-        service.tick = flaky_tick
-        clock.now = at(10)
-        deadline = time.monotonic() + 5
-        while not service.list_alarms() and time.monotonic() < deadline:
-            time.sleep(0.01)  # polling the real background task (the only test that waits)
-        assert [a.kind for a in service.list_alarms()] == [AlarmKind.DATA_LOSS]
-        assert calls["n"] >= 2
+    def flaky_tick(now=None):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("simulated failure")
+        return real_tick(now)
+
+    service.tick = flaky_tick
+    try:
+        with TestClient(app) as client:
+            pair(app)
+            post(client, 0)  # received at T0: no data loss yet
+            clock.now = at(10)
+            assert wait_until(lambda: calls["n"] >= 2 and bool(service.list_alarms()))
+            assert [a.kind for a in service.list_alarms()] == [AlarmKind.DATA_LOSS]
+    finally:
+        app.state.database.dispose()
 
 
 def test_custom_alarm_sink_is_kept(settings):
