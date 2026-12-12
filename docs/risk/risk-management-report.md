@@ -3,10 +3,10 @@
 | Item | Value |
 | --- | --- |
 | Document | Risk management report, part of the risk management file (`docs/risk/`) |
-| Version | 1.0 (Sprint 4, PLN-20) — release `v1.0` |
+| Version | 1.1 (Sprint 4, PLN-20) — release `v1.0`; 1.1 confirms RISK-001 and RISK-003 with the TC-024 and TC-004 records |
 | Owner | Ege Arıcan, Risk Management Lead |
 | Reviewer | Barış Bağbekleyen, Project & Standards Lead |
-| Inputs | [`risk-management-plan.md`](risk-management-plan.md) v1.0, [`risk-register.md`](risk-register.md) v4.0, SRS v2.1, `docs/traceability.md` (CI), system-test records in `docs/test/results/` |
+| Inputs | [`risk-management-plan.md`](risk-management-plan.md) v1.0, [`risk-register.md`](risk-register.md) v4.1, SRS v2.1, `docs/traceability.md` (CI), system-test records in `docs/test/results/` |
 | Date | 2026-12-12 |
 
 > Educational project: MediTrace processes simulated data only. Nothing in this report is clinical advice or a regulatory submission.
@@ -27,9 +27,9 @@
 
 | Risk | Hazardous situation (short) | Before control | Control measures | Final residual | Region |
 | --- | --- | --- | --- | --- | --- |
-| RISK-001 | Device/network drop unnoticed | 4×3 = 12 U | RCM-001 data-loss alarm (10 s, server clock, registration at pairing and start-up) | 4×1 = 4 *(pending TC-024 record)* | A |
+| RISK-001 | Device/network drop unnoticed | 4×3 = 12 U | RCM-001 data-loss alarm (10 s, server clock, registration at pairing and start-up) | 4×1 = 4 | A |
 | RISK-002 | Artefact or faulty reading enters the system | 3×4 = 12 U | RCM-002 plausibility check, RCM-002b rate-of-change check | 3×2 = 6 | **ALARP (accepted, §4)** |
-| RISK-003 | Alarm reaches the dashboard late | 4×2 = 8 | RCM-003 WebSocket push, 3 s deadline, audible HIGH | 4×1 = 4 *(pending TC-004 records)* | A |
+| RISK-003 | Alarm reaches the dashboard late | 4×2 = 8 | RCM-003 WebSocket push, 3 s deadline, audible HIGH | 4×1 = 4 | A |
 | RISK-004 | Unauthorized threshold change | 4×2 = 8 | RCM-004 Doctor-only, audited | 4×1 = 4 | A |
 | RISK-005 | Alarm closes unnoticed / alarm fatigue | 3×3 = 9 | RCM-005 latching + acknowledgement, priorities, smart validation; RCM-005b escalation | 3×1 = 3 | A |
 | RISK-006 | Unauthorized access | 3×3 = 9 | RCM-006 Argon2id, lockout, RBAC on every route | 3×1 = 3 | A |
@@ -42,7 +42,7 @@
 | RISK-013 | WebSocket drops silently | 4×2 = 8 | RCM-013 snapshot on reconnect, "connection lost" warning, auto-reconnect | 4×1 = 4 | A |
 | RISK-014 | Token in the WebSocket URL reused from a log | 3×2 = 6 | RCM-014 token masking in both uvicorn loggers, 8 h lifetime | 3×1 = 3 | A |
 
-**Before control:** 2 unacceptable, 12 ALARP. **After control:** 0 unacceptable, 1 ALARP (RISK-002), 13 acceptable — two of them pending tonight's system-test records (RISK-001, RISK-003). The evidence per risk (test names and records) is in register §3.8.
+**Before control:** 2 unacceptable, 12 ALARP. **After control:** 0 unacceptable, 1 ALARP (RISK-002), 13 acceptable. RISK-001 and RISK-003 are confirmed by the TC-024 record (8 h soak + restart: PASS) and the TC-004 records (server 240/240, browser 60/60 alarms ≤ 3 s: PASS). The evidence per risk (test names and records) is in register §3.8.
 
 **Completeness of risk control (§7.6).** Every risk has at least one RCM; every RCM traces to a REQ and a TC (register §2); every RCM is implemented and verified by passing tests in CI or by a system-test record. Every RCM that created a new risk was analysed (RISK-009, RISK-011 … RISK-014).
 
@@ -66,7 +66,7 @@ Method from plan §7: all residual risks together, combinations, completeness, b
 | --- | --- |
 | No individual residual risk in the unacceptable region | Met (0 unacceptable) |
 | Every ALARP residual risk has a documented justification | Met: RISK-002 (§4) |
-| Every RCM *Verified* in the compliance report generated from CI | Met for all RCMs by tests; the system-test records TC-004 / TC-019 / TC-024 of this sprint complete REQ-004, REQ-019, REQ-024. If a record fails, the matrix shows FAILING and §4 is extended — the failure is not hidden. |
+| Every RCM *Verified* in the compliance report generated from CI | Met: all RCMs are verified by tests, and the system-test records of this sprint pass — TC-004 (server + browser), TC-019 and TC-024 — completing REQ-004, REQ-019 and REQ-024. |
 | Benefits outweigh the residual risk for the intended use | Met (below) |
 
 **Benefit–risk argument (ISO 14971 §7.4, §8).** For a general ward the benefit of MediTrace is a **central overview** of all patients (earlier recognition of deterioration between rounds, data-loss alarms when a device stops sending), **data retention** (24-h trends instead of handwritten values) and **traceable access** (audit log, KVKK). The remaining risk is dominated by false or late alarms. MediTrace is a **secondary** monitor: the bedside monitors keep their own alarms and the nurses keep their rounds, so a false or late alarm at the central station does not remove the primary protection. Under this intended use the benefits outweigh the residual risk. **Conclusion: the overall residual risk is acceptable** for the intended use, on the condition stated in the release notes that MediTrace is not used as the primary alarm system or in an ICU (that use would make it Class C and invalidate the probability estimates).
@@ -80,7 +80,7 @@ Method from plan §7: all residual risks together, combinations, completeness, b
 - Further measures considered: confirming "critical + suspected artefact" with one more reading (delays real critical alarms, RISK-009; a new alarm rule after the feature freeze); a signal-quality index from the device (not available from the simulated devices; real devices out of scope); cross-checking ECG HR against the oximeter pulse (one HR channel in the data contract).
 - Justification: the remaining harm is a false or nuisance alarm (S = 3) at a secondary monitor; the alternatives would increase a more severe risk (S = 4) or are not practicable in this project. Accepted; listed as a known limitation in the release notes.
 
-**Contingency for RISK-001 and RISK-003.** Their acceptable residuals are claimed only if the TC-024 soak/restart record and the TC-004 latency records pass. If one fails, the residual stays at 4×2 = 8 (ALARP) and is justified here in the TC-024 record PR: what failed, by how much, and why the bedside alarms (external control) still protect the patient. The release notes then list it as a known limitation (release criterion: nothing hidden).
+**RISK-001 and RISK-003 (contingency not needed).** Their acceptable residuals were claimed only on the condition that the TC-024 and TC-004 records pass. Both passed: TC-024 (8 h, 576 000 readings, 0 crashes, restart with 4/4 alarms unchanged), TC-004 (server 240/240, browser 60/60 ≤ 3 s). No further ALARP justification is needed.
 
 ## 5. Review of the risk management plan (ISO 14971 §9)
 
@@ -112,7 +112,7 @@ A real manufacturer would, before and after release:
 
 ## 7. Conclusion
 
-All 14 risks were analysed, controlled and verified; the overall residual risk is **acceptable** for the intended use as a secondary central monitor on a general ward, with one ALARP risk (RISK-002) accepted with justification. Two acceptable residuals (RISK-001, RISK-003) depend on tonight's system-test records and are confirmed or withdrawn in the TC-024 record PR before the `v1.0` tag.
+All 14 risks were analysed, controlled and verified; the overall residual risk is **acceptable** for the intended use as a secondary central monitor on a general ward, with one ALARP risk (RISK-002) accepted with justification. The last two conditional residuals (RISK-001, RISK-003) were confirmed by the TC-024 and TC-004 records before the `v1.0` tag.
 
 ## 8. Sign-off
 
