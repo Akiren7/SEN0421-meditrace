@@ -91,9 +91,9 @@ Gate items of Sprint 4 (issues PLN-17 – PLN-24, created 12.12.2026; tag `v0.3`
 | [ ] TC-018 ingestion latency, TC-004 server-side alarm latency, TC-020 full benchmark | Bahadır (PLN-17) | In progress | `docs/test/results/TC-018-*.md`, `TC-004-*.md`, `TC-020-*.md` |
 | [ ] TC-019 fault injection (1 h, 10 % malformed), TC-024 soak 8 h + restart | Ege (PLN-18) | Soak started 12.12; record after it ends (≈ 00:00) | `docs/test/results/TC-019-*.md`, `TC-024-*.md` |
 | [ ] TC-022 walkthrough, TC-023 / TC-014 laptop chart test, TC-004 browser side, demo video | Mert (PLN-19) | In progress | `docs/test/results/TC-022-*.md`, `TC-023-*.md`, `TC-004-*.md` |
-| [ ] Residual risk evaluation RISK-001 – RISK-013, risk management report | Ege (PLN-20) | In progress | `docs/risk/` |
+| [ ] Residual risk evaluation RISK-001 – RISK-014, risk management report | Ege (PLN-20) | In progress | `docs/risk/` |
 | [x] Compliance report PDF and system-test records in the reporter | Barış (PLN-21) | Done in this PR | `tools/trace/pdf.py`, TC-016, artifact `compliance-report` |
-| [ ] `compliance` as a required status check of `protect-main` | Barış (repository owner) | To be set in GitHub → Settings → Rules before the merges | ruleset `protect-main` |
+| [x] `compliance` as a required status check of `protect-main` | Barış (repository owner) | Set on 12.12.2026, confirmed through the GitHub API | ruleset `protect-main` |
 | [ ] Security follow-ups: Docker image digests, audit hash anchor, WebSocket token decision, final SOUP | Bahadır (PLN-22) | In progress | `docs/architecture/soup.md`, ADR-002 |
 | [ ] Platform-dependent tests fixed or explained (RSK-34) | Ege, Mert (PLN-23) | In progress | PRs of PLN-23 |
 | [ ] Release notes, matrix and PDF at `v1.0`, tag and GitHub release, final submission | Barış (PLN-24) | After the merges and the TC-024 record | `docs/release-notes-v1.0.md` |
@@ -102,9 +102,9 @@ Release criteria for `v1.0` (feature-freeze review §4) and their status before 
 
 | # | Release criterion | Status (12.12.2026) | Evidence / what is missing |
 | - | ----------------- | ------------------- | -------------------------- |
-| 1 | Every Must requirement OK in the CI-generated matrix (no PARTIAL, no NO TEST) | Open | At `v0.3`: 16/18 Must OK; REQ-004 PARTIAL (needs TC-004 records), REQ-019 NO TEST (needs TC-019 record **and** an `Implements REQ-019` tag — none exists in the code, found 12.12.2026) |
+| 1 | Every Must requirement OK in the CI-generated matrix (no PARTIAL, no NO TEST) | Open | At `v0.3`: 16/18 Must OK; REQ-004 PARTIAL (needs TC-004 records), REQ-019 NO TEST (needs the TC-019 record **and** an `Implements REQ-019` tag; the tag was missing in the code, found 12.12.2026, added in PR #38) |
 | 2 | No open high-impact defect; Windows-only test failures explained or fixed | Open | PLN-23 (ticker test, two Vitest timeouts) |
-| 3 | Residual risk evaluation of RISK-001 – RISK-013 (acceptable, or ALARP with justification) | Open | PLN-20 |
+| 3 | Residual risk evaluation of RISK-001 – RISK-014 (acceptable, or ALARP with justification) | Open | PLN-20 |
 | 4 | SOUP list complete and pinned, incl. Docker image digests | Open | PLN-22; tool-only SOUP pinned in `tools/requirements.txt` (this PR) |
 | 5 | Compliance report PDF generated in CI (REQ-016 full scope) | **Met by this PR** once merged | job `compliance`, artifact `compliance-report` |
 | 6 | Tag `v1.0` on a `main` commit with green CI (`tests`, `backend-postgres`, `frontend`, `compliance`) | At the close-out | — |
