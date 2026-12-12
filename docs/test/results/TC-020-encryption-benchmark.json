@@ -1,0 +1,79 @@
+{
+  "tool": "tools/perf/crypto_benchmark.py",
+  "date": "2026-12-12T12:55:09+00:00",
+  "ops": 10000,
+  "warmup_ops": 200,
+  "database": "SQLite in-memory, one database per side",
+  "percentile_method": "nearest rank",
+  "environment": {
+    "commit": "03893c2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+    "logical_cpus": 12,
+    "python": "3.12.10",
+    "cryptography": "50.0.2",
+    "openssl": "OpenSSL 4.0.3 29 Sep 2026",
+    "sqlalchemy": "2.1.8"
+  },
+  "unit": "microseconds (us) per operation, except p95_difference_ms",
+  "field_cipher_us": {
+    "encrypt_json": {
+      "count": 10000,
+      "mean": 3.49,
+      "p50": 3.2,
+      "p95": 5.3,
+      "p99": 7.5,
+      "max": 48.4
+    },
+    "decrypt_json": {
+      "count": 10000,
+      "mean": 2.94,
+      "p50": 2.7,
+      "p95": 4.4,
+      "p99": 5.9,
+      "max": 129.1
+    }
+  },
+  "write_us": {
+    "plaintext": {
+      "count": 10000,
+      "mean": 200.43,
+      "p50": 175.7,
+      "p95": 333.2,
+      "p99": 443.2,
+      "max": 1873.6
+    },
+    "encrypted": {
+      "count": 10000,
+      "mean": 209.36,
+      "p50": 183.8,
+      "p95": 346.5,
+      "p99": 458.3,
+      "max": 1897.6
+    }
+  },
+  "read_us": {
+    "plaintext": {
+      "count": 10000,
+      "mean": 246.35,
+      "p50": 210.7,
+      "p95": 413.9,
+      "p99": 568.6,
+      "max": 16136.1
+    },
+    "encrypted": {
+      "count": 10000,
+      "mean": 251.73,
+      "p50": 216.6,
+      "p95": 434.9,
+      "p99": 597.3,
+      "max": 1847.3
+    }
+  },
+  "p95_difference_ms": {
+    "write": 0.0133,
+    "read": 0.021
+  },
+  "criterion": "REQ-020: p95(encrypted) - p95(plaintext) <= 20 ms for writes and for reads",
+  "pass": true
+}
