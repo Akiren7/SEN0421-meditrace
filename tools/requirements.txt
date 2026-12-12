@@ -1,0 +1,14 @@
+# Tool-only SOUP for tools/ (Compliance Reporter ARC-009) — IEC 62304 §8.1.2.
+# Used in CI (.github/workflows/compliance.yml) and on developer machines, never at runtime:
+# the backend does not import anything from this file. Owner: Barış (PLN-21, Sprint 4).
+# Change rule: only through a PR that also updates the "Tools" row of docs/architecture/soup.md.
+# Installed and tested with Python 3.12 on 12.12.2026.
+#
+#   pip install -r backend/requirements.txt -r tools/requirements.txt
+
+# Direct: PDF output of the compliance report (python -m tools.trace.trace --pdf ...)
+reportlab==5.1.3
+
+# Indirect (required by reportlab 5.1.3), pinned for a reproducible CI run
+charset-normalizer==3.5.3
+pillow==13.0.0
