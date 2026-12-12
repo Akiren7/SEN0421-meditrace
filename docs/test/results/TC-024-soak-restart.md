@@ -62,7 +62,7 @@ Raw data: [`TC-024-soak-restart.csv`](TC-024-soak-restart.csv) (480 minute sampl
 
 - **Backend:** alive in all 480 samples, **0 crashes** (no restart by the script), 0 time gaps (no sleep or hibernation).
 - **Client:** loop lag ≤ 0.02 s except in 2 minutes (max 0.44 s); the client kept the 20 readings/s.
-- **Unhandled exceptions:** <backend.log check>.
+- **Unhandled exceptions:** **0** — the backend log of the run (`backend.log`) contains no `Traceback` line (checked on the laptop with `Select-String -Pattern Traceback`: 0 matches). Every unhandled exception in uvicorn is logged with a traceback.
 
 **Restart:**
 
@@ -86,7 +86,7 @@ Raw data: [`TC-024-soak-restart.csv`](TC-024-soak-restart.csv) (480 minute sampl
 
 ## Verdict
 
-**PASS** — (1) 8 h at 20 patients × 1 reading/s, 576 000 readings, 0 crashes and 0 HTTP errors; (2) after a restart with N = 4 open HIGH alarms (three of them unacknowledged) the same 4 alarms were present with the same `id`, `priority` and `state`, and data-loss detection worked again.
+**PASS** — (1) 8 h at 20 patients × 1 reading/s, 576 000 readings, 0 crashes, 0 unhandled exceptions and 0 HTTP errors; (2) after a restart with N = 4 open HIGH alarms (three of them unacknowledged) the same 4 alarms were present with the same `id`, `priority` and `state`, and data-loss detection worked again.
 
 ## Deviations / problems
 
