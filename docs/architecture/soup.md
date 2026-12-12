@@ -48,7 +48,15 @@ Build and test tools (`vite` 8.3.6, `vitest` 5.1.0, `typescript` 7.0.2, Testing 
 ## Tools (not part of the runtime system)
 
 - `tools/perf/load_test.py` and `tools/perf/crypto_benchmark.py` (PLN-17) use only packages already pinned above (`httpx`, `websockets`, the backend itself).
-- Tool-only packages are pinned in `tools/requirements.txt` (owner Barış, e.g. the PDF library of the Compliance Reporter, PLN-21) and listed here by the PR that adds them.
+- Tool-only packages are pinned in `tools/requirements.txt` (owner Barış) and never imported by the backend. Listed here at Barış's request (Report 4 notes, problem 9):
+
+| # | Package | Version | Use | Required by | Anomaly check (12.12.2026) |
+| --- | --- | --- | --- | --- | --- |
+| T1 | reportlab | 5.1.3 | PDF output of the Compliance Reporter (`python -m tools.trace.trace --pdf`, ARC-009, PLN-21); run in CI (`compliance.yml`) | direct | 4 advisories, all for ≤ 3.6.12: none affects 5.1.3 |
+| T2 | pillow | 13.0.0 | image support | reportlab | 119 advisories, all fixed by 13.0.0: none affects 13.0.0 |
+| T3 | charset-normalizer | 3.5.3 | text encoding detection | reportlab | no advisory |
+
+  Failure of a tool package can only affect the compliance report, never patient data or alarms. Its output is checked by Barış's TC-016 tests, and a wrong report is RISK-010 (RCM-010).
 
 ## Indirect SOUP (installed as dependencies, recorded for reproducibility)
 
@@ -61,5 +69,6 @@ starlette 1.10.0 (HTTP toolkit under FastAPI) · pydantic_core 2.50.4 · annotat
 - **What was checked:** every package installed in the backend venv (`pip freeze`: the 13 direct pins plus all 26 indirect packages above, 39 in total) and the dashboard's runtime packages (react, react-dom, react-router-dom, react-router, recharts, scheduler, cookie) plus `vite`, which serves the dev server — 47 packages.
 - **Source and method:** GitHub Advisory Database, queried per package with `gh api graphql` (`securityVulnerabilities(ecosystem: PIP|NPM, package: …)`); each advisory's `vulnerableVersionRange` was compared with the pinned version using `packaging.specifiers`; withdrawn advisories ignored. `pip-audit` / `npm audit` were not used: no new tool was installed on the release day. `npm audit` reads the same GitHub database; `pip-audit` reads PyPI/OSV, which import the GitHub advisories.
 - **Result:** **0 advisories affect a pinned version.** Packages with older advisories (all fixed in versions *before* our pins): cryptography (24 records), PyJWT (24), starlette (13), httpx2 (5), pydantic (5), Pygments (5), anyio (3), SQLAlchemy (3), certifi (4), fastapi, idna, opentelemetry-api, uvicorn, websockets (2 each), h11, httpcore2, httpx, pytest (1 each); npm: vite (120), react-router (35), react-dom (5), react (3), react-router-dom (1), cookie (1).
+- **Tool packages** T1–T3 (above) were checked the same way: 0 advisories affect the pinned versions.
 - **Limits:** a database check only finds *published* advisories; it says nothing about unknown defects. The Debian packages inside the two Docker images were not scanned (no image scanner installed) — listed as a known limitation for the release notes.
 - **Next check:** before any new release, or when GitHub Dependabot reports an advisory for this repository.
