@@ -1,0 +1,50 @@
+# Report 4 notes — Ege Arıcan (Risk Management Lead)
+
+## Work done
+- **PLN-18 — soak + restart TC-024 / REQ-024:** `tools/perf/soak_test.py` (commit 9e88c27).
+  - It starts the backend itself: uvicorn without `--reload`, SQLite file or PostgreSQL, throwaway keys outside the repo.
+  - Load: 20 patients × 1 Hz for 8 h, a critical episode every 10 min, a simulated nurse acknowledging HIGH alarms older than 5 min, a WebSocket client that counts messages and reconnects.
+  - One sample per minute to `samples.csv`: RSS, CPU, open alarms, HTTP errors, WebSocket reconnects, loop lag.
+  - At the end an automatic restart check: ≥ 3 HIGH alarms open (ACTIVE + ACKNOWLEDGED), graceful stop (Ctrl+Break / SIGINT), start on the same database, compare `GET /alarms` (IDs, states, `acknowledged_by`), no duplicates, data loss detected again.
+  - Main 8 h run on my Windows laptop (SQLite file) since Sat 12.12, 15:46; the record `docs/test/results/TC-024-soak-restart.md` follows after the run (≈ 00:00).
+  - Two cloud runs stopped early (problem 11).
+  - A 20-min soak with the restart check on PostgreSQL passed: 24 000 readings, 0 errors, 6/6 HIGH alarms back with the same IDs and states, data loss detected again after 9.8 s.
+- **PLN-18 — fault injection TC-019 / REQ-019:** `tools/perf/fault_injection.py` (commits a971568, 598e703): 1 h, 20 devices × 1 Hz sent in parallel, exactly 10 % faulty readings in eight types (out of range, systolic ≤ diastolic, wrong types, missing fields, extra fields, unknown device, broken JSON, duplicate timestamps). Record `docs/test/results/TC-019-fault-injection.md` with the per-minute CSV.
+  - Run 1 (in-memory, sequential): PASS.
+  - Run 2 (PostgreSQL, 20 parallel senders): PASS, with identical counts: 72 000 readings, 0 crashes, 0 5xx, 64 800/64 800 valid accepted and stored, 1 800/1 800 IMPLAUSIBLE_VALUE, 4 500/4 500 malformed → 422, 900/900 UNPAIRED_DEVICE, 0 alarms.
+  - The raw data of both runs was lost with the cloud workspace (problem 13), so the record is based on **run 3** (PostgreSQL, 19:46–20:46): <run 3 result>.
+- **PLN-23 — flaky ticker test (RSK-34):** `test_background_ticker_runs_and_survives_a_failing_tick` now replaces `tick` before start-up and waits (polling, timeout) for ≥ 2 ticks and the alarm. Linux 20/20 (the old version also passed 20/20 on Linux). On my Windows laptop: **20/20 passed**; before the fix, Barış's laptop failed 3/3 runs and Bahadır's 10/10 on `main`. Commit 92c344f.
+- **Flaky hazard test (REQ-012):** fixed after Barış's review (problem 10). Commit a4d2079.
+- **PLN-20 — risk register v4.0** (commit 7f1cb33): final residual of RISK-001 … RISK-013 with the test names and records.
+  - RISK-005 and RISK-013 lowered (dashboard re-alert and reconnect now verified, PR #25).
+  - New **RISK-014** (token in the WebSocket URL, ADR-002 §5).
+  - RISK-002 kept at ALARP with the RSK-33 decision (critical bypass keeps priority over the artefact check).
+  - RISK-001 / RISK-003 marked *pending* the TC-024 / TC-004 records.
+- **PLN-20 — risk management report** `docs/risk/risk-management-report.md` (commit 04ce937): scope, summary before/after control, overall residual risk (combinations, plan criteria, benefit–risk for a secondary monitor), ALARP justification, review of the plan (§9), §10 out of scope with what a real manufacturer would do, sign-off table.
+- **Review of Bahadır's PR #38** (PLN-17/22): merged locally with `main` and with my branch, 426 tests pass, no conflicts; records checked against the A5 format.
+- PR **#39** — Closes #30, Closes #32, Refs #35.
+
+## Problems encountered and how they were handled
+| # | Problem | Impact | How it was detected (test, CI, review, analysis) | What we did | Status |
+| - | ------- | ------- | ------------------------------------------------ | ----------- | ------ |
+| 1 | The soak had to start by 16:00, but setting it up on my laptop at short notice was unclear to me (which terminal, which branch). | The 8 h run could have started late | Talking it through in the session at 15:35 | The soak was started at 15:39 in the Claude Code cloud container, and at 15:46 on my Windows laptop as a backup. Three setup problems on the laptop were solved on the way: the bundle file was not where the command expected it, old untracked notes files blocked `git checkout`, and there was no Python virtual environment yet. | Resolved |
+| 2 | The JWT lifetime is 8 h — exactly the soak length — so the soak client's token would expire right before the restart check. | False HTTP 401 errors at the end | Reading ADR-002 while writing the soak script | The script logs in again every hour and after a restart. | Resolved |
+| 3 | The restart check needs a "Ctrl+C" of the backend from a script; on Windows a script cannot send Ctrl+C to a child process. | Automatic restart would only work on Linux | Design of the soak script | The backend runs in its own process group and is stopped with Ctrl+Break on Windows (uvicorn handles SIGBREAK) or SIGINT elsewhere; a hard kill only after 30 s, and it is recorded. | Resolved |
+| 4 | `psutil` (for RSS/CPU) is not in the SOUP list. | A new dependency for one tool | Checking `backend/requirements.txt` and `tools/requirements.txt` | RSS/CPU read from `/proc` (Linux) or the Windows API (`ctypes`); no SOUP change. | Resolved |
+| 5 | The ticker test race could not be reproduced on Linux: the old version passed 20/20 there too. | The fix cannot be proven on Linux alone | 20 × old vs. 20 × new version | The fix removes the race by construction; on my Windows laptop the new version passed **20/20**. | Resolved |
+| 6 | TC-019: a reading with the **same timestamp** as the previous one is accepted and stored a second time; the SRS has no rule for duplicates. | The chart can show a value twice; a duplicated violating reading counts twice in the 5-reading window | Fault type "duplicate timestamp" in TC-019 | Recorded as an observation (register §3.8, open point 14), not changed after the feature freeze | Open (future version) |
+| 7 | Two final residuals (RISK-001, RISK-003) depend on measurements that finish after the 20:00 PR deadline. | The register could not be final at 20:00 | Planning against the timeline | Marked *pending* in v4.0 with a written contingency; confirmed in the TC-024 record PR (v4.1). | Open (00:00) |
+| 8 | The simulator's artefact jump (+45 bpm) is still below the RCM-002b limit (open since Report 3). | Simulator runs do not exercise RCM-002b | Re-check of `simulator/simulator.py` | TC-019 uses its own generator; the simulator change stays an open point for the owner (register open point 11). | Open |
+| 9 | Pushing from my laptop failed with "Invalid username or token" (an old saved GitHub login). | PR could not be opened | `git push` error at 19:39 | Removed the saved login (`cmdkey /delete:git:https://github.com`), signed in again in the browser, pushed; PR #39 opened before 20:00. | Resolved |
+| 10 | `test_hazard_log_lists_events_with_risk_ids_newest_first` (my Sprint 3 test) failed once in a full run on Barış's machine and passed 3/3 alone. | Random red CI for REQ-012 | Reported by Barış's review; reproduced by forcing an alarm UUID that contains "140" | Cause: the check `"140" not in detail` also looked at the DATA_LOSS text, which contains a random alarm UUID; about 1 in 120 UUIDs contains "140". The product was right, the test was wrong. Now the exact text format of each hazard event is checked (30/30 passes, also with a forced "140" UUID). | Resolved |
+| 11 | The cloud container restarted twice during the day (≈ 16:38 and ≈ 18:17), which ended the 8 h soak runs there after 59 min and 67 min. These were not backend crashes: 0 errors until then, and all processes of the container ended at once. | The cloud runs cannot be used for TC-024 | Process list and PIDs after each restart; the local PostgreSQL server had also stopped | The **laptop run** is the main TC-024 run. A 20-min soak with the restart check on PostgreSQL gives restart evidence on the product database. Lesson: 8 h runs belong on a machine we control. | Resolved (laptop run until ≈ 23:47) |
+| 12 | Bahadır's load test (TC-018) found that the **in-memory development mode** breaks under parallel requests (one SQLite connection shared by all threads: HTTP 500, wrong 422, segfault after 97 s). My first TC-019 run used that mode, but sent the readings one after another, so the defect was not triggered. | The first TC-019 result does not represent the product configuration | Team message from Bahadır (17:05) | TC-019 repeated on **PostgreSQL 16** with **20 parallel senders** (`--concurrency 20`): PASS with identical counts. | Resolved |
+| 13 | At ≈ 19:35 the cloud workspace was **replaced by a new one**. Everything that was not pushed was lost: 13 of my 18 commits, the git bundles, and the raw data of TC-019 runs 1 and 2. The laptop only had the first 5 commits. | The PR could only start with 5 commits; evidence files had to be rebuilt | "Couldn't download PLN-18-v3.bundle"; the new workspace had no repository | Pushed the 5 commits (PR #39), then rebuilt the lost commits from the session history (script changes, hazard test fix, notes) and **re-ran TC-019 on PostgreSQL** (run 3) and the 20-min PostgreSQL restart check, so that the record has real raw data. Lesson: push early and often; a bundle is not a backup. | Resolved |
+
+## Time spent
+- Approx. real hours this sprint: 
+
+## Lessons learned (2–4 sentences, for the final report)
+- Claiming a lower residual risk only after the control was verified kept the register honest; two risks (RISK-005, RISK-013) waited a whole sprint for the dashboard tests, and that showed exactly where verification was missing.
+- Long measurements must be automated end to end (including the restart and the token refresh), started first, and run on a machine we control; a cloud workspace can restart or be replaced at any time, and unpushed work disappears with it.
+- Every new control measure created a new risk (RISK-009, RISK-011 … RISK-014); asking "what can this control break?" (ISO 14971 §7.5) found more problems than the initial hazard analysis.
