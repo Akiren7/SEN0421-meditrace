@@ -3,11 +3,11 @@
 | Field | Value |
 | --- | --- |
 | Document ID | MT-SRS |
-| Version | 2.1 |
-| Date | 2026-11-29 |
+| Version | 2.2 |
+| Date | 2026-12-12 |
 | Author | Barış Bağbekleyen (Project & Standards Lead) |
-| Reviewers | Team review via pull request (PLN-01 for v2.0, PLN-16 for v2.1) |
-| Status | Baseline for the feature freeze at the end of Sprint 3 (tag `v0.3`) |
+| Reviewers | Team review via pull request (PLN-01 for v2.0, PLN-16 for v2.1, PLN-21 for v2.2) |
+| Status | Release baseline for `v1.0` (Sprint 4). Features frozen since tag `v0.3`: v2.2 only clarifies, no new requirement |
 | Standards | IEC 62304:2006+A1:2015 §5.2, IEEE 29148, ISO 14971:2019 |
 
 ## Change history
@@ -17,6 +17,7 @@
 | 1.0 | 2026-10-31 | Barış Bağbekleyen | Initial draft in Progress Report 1, Annex C.1: 17 requirements (REQ-001 – REQ-017), one-line statements, priorities Mandatory / Important / Optional. |
 | 2.0 | 2026-11-14 | Barış Bağbekleyen | Every requirement rewritten in IEEE 29148 "shall" form with acceptance criteria, verification method, test ID and architecture components. Priorities renamed to Must / Should / Optional. REQ-002: diastolic range (20–200 mmHg) and the rule systolic > diastolic added. REQ-004: sharpened to "≥ 99 % within 3 s at 20 patients × 1 reading/s". REQ-007: acknowledgement restricted to Nurse/Doctor. REQ-016: v0 output is Markdown, PDF follows in R4. New requirements REQ-018, REQ-019, REQ-020, REQ-022, REQ-023, REQ-024; REQ-021 reserved. Requirement quality checklist added (§5). |
 | 2.1 | 2026-11-29 | Barış Bağbekleyen | Team decisions of Sprint 3 (D-01 – D-05, PLN-16). **REQ-025 new** (D-03, RCM-005b): escalation of a HIGH alarm still unacknowledged after 60 s. **D-01 (ALIGN with NEWS2):** default HR critical low 40 → 41 (alarms at ≤ 40) and systolic non-critical low 90 → 91 (alarms at ≤ 90); §2.4 and REQ-015 acceptance criteria updated. **REQ-007:** alarm life cycle of D-02 added to the acceptance criteria (409 for a non-active alarm). **REQ-009:** acceptance criteria now name the device endpoint `POST /readings` and `POST /auth/login` as the endpoints without a user token (D-05). **REQ-011:** hash chain added as a design note only (requirement unchanged). **REQ-006:** acceptance criterion (1) now asks for the names of the changed vitals in the audit entry, not the old/new values — v2.0 contradicted the data-contract rule "audit details never contain values" (found while writing v2.1). Related risks: RISK-011 – RISK-013 (risks created by Sprint 3 controls, ISO 14971 §7.5) linked to REQ-004, REQ-007, REQ-008 and REQ-025. Assumption D-05 added to §1.3. Data contract §2.5: `escalated`, `escalated_at`, `PatientSummary`, `AuditEntry`. No ID renumbered. |
+| 2.2 | 2026-12-12 | Barış Bağbekleyen | Clarifications found in Sprint 4 (PLN-21), **no new requirement, no changed limit**. **REQ-011:** clarification row — device readings (`POST /readings`, 1 Hz per device) are not audited one by one; they are traceable through the stored reading and, when rejected, the hazard log (ADR-002, closes the open point "to be confirmed in the SRS"). **REQ-016:** acceptance criteria (4)–(6) — system and manual tests are counted from their test records `docs/test/results/TC-xxx-*.md`, and the compliance report PDF (planned since v2.0 for R4) is generated in CI. §4 commands updated; §5.5 records the Sprint 4 clarifications and the open audit-volume decision (RSK-35). No ID renumbered. |
 
 > **Educational project.** MediTrace uses simulated data only. Threshold values in this document are educational defaults and are not clinical advice.
 
@@ -368,6 +369,7 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 | Verification | Test — TC-011 |
 | Architecture | ARC-006 Audit Log, ARC-007 Encrypted Data Layer |
 | Design note (v2.1) | The implementation adds a SHA-256 **hash chain** over the entries and a `verify_chain()` check that finds an entry edited directly in the database (ADR-002). This is a design measure that strengthens "append-only"; it does not change the requirement. |
+| Clarification (v2.2) | **Device readings are not audited one by one.** `POST /readings` (20 patients × 1 reading/s ≈ 1.7 million calls per day) is a device call without a user (D-05), not a user access. Each stored reading records device, patient, measurement time and receive time, and every rejected reading is in the hazard log (REQ-012). Every user read of readings (`readings.read`) is audited as in criterion (1). Decided in ADR-002 §4 (Audit log, "Not audited one by one"); v2.2 only states it in the SRS. |
 
 ### REQ-020 — Encryption overhead *(new in v2.0)*
 
@@ -447,7 +449,7 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 | Priority | Must |
 | Source | RISK-010 (RCM-010 report only from real CI results), IEC 62304 §7.3.3 traceability |
 | Related risks | RISK-010 |
-| Acceptance criteria | (1) Given an SRS with a Must requirement that no test references → status `NO TEST`. (2) Given a JUnit result in which one test of a requirement failed → status `FAILING`. (3) A requirement is shown `OK` only when at least one test exists and all of its tests passed in the given results. (4) Output `docs/traceability.md` contains the table `REQ | Priority | Risks | Implemented in | Tests | Status`, a summary line and the generation time. v0 (Sprint 2) writes Markdown; the PDF with the IEC 62304 summary follows in R4. |
+| Acceptance criteria | (1) Given an SRS with a Must requirement that no test references → status `NO TEST`. (2) Given a JUnit result in which one test of a requirement failed → status `FAILING`. (3) A requirement is shown `OK` only when at least one test exists and all of its tests passed in the given results. (4) Output `docs/traceability.md` contains the table `REQ | Priority | Risks | Implemented in | Tests | Status`, a summary line and the generation time. (5) *(v2.2)* A system or manual test that has no JUnit result is counted from its test record `docs/test/results/TC-xxx-<name>.md` (front matter `tc`, `req`, `level`, `result`, `date`, `commit`, `executed_by`): `PASS` like a passing test, `FAIL` like a failing test; a malformed record is named and fails the CI run. (6) *(v2.2)* The compliance report PDF contains a title page (version, commit, date), the IEC 62304 Class B activity summary (clause → evidence document), the matrix, the RISK → REQ → status chain, the test results including the test records, and the open items; CI builds it on every pull request and on `main`. |
 | Verification | Test — TC-016 |
 | Architecture | ARC-009 Compliance Reporter (CI tool, not runtime) |
 
@@ -466,18 +468,20 @@ Format of each block (parsed by the Compliance Reporter, see `tools/trace/trace.
 The traceability matrix REQ → RISK → ARC (implementation) → TC → test result is **generated** by the Compliance Reporter (ARC-009, REQ-016) and stored in [`docs/traceability.md`](traceability.md). Do not edit that file by hand; regenerate it with:
 
 ```bash
+pip install -r backend/requirements.txt -r tools/requirements.txt   # tools: ReportLab for the PDF
 pytest --junitxml=report.xml
 cd frontend && npm test -- --run --reporter=default --reporter=junit --outputFile.junit=vitest-report.xml && cd ..
-python -m tools.trace.trace --junit report.xml --vitest-junit frontend/vitest-report.xml
+python -m tools.trace.trace --junit report.xml --vitest-junit frontend/vitest-report.xml --pdf compliance-report.pdf
 ```
 
-In CI the workflow `.github/workflows/compliance.yml` (job `compliance`) runs these steps on every pull request and on `main`, with `--fail-on-failing`, and uploads the matrix as the artifact `traceability-matrix`.
+In CI the workflow `.github/workflows/compliance.yml` (job `compliance`, a required status check of `main`) runs these steps on every pull request and on `main`, with `--fail-on-failing`, and uploads the matrix as the artifact `traceability-matrix` and the PDF as the artifact `compliance-report`.
 
 Sources used by the generator:
 - this SRS (`### REQ-xxx` blocks, `Priority` and `Related risks` rows);
 - `# Implements REQ-xxx` comments in `backend/`, `simulator/` and `tools/`, `// Implements REQ-xxx` in `frontend/src/`;
 - the first docstring line `TC-xxx / REQ-xxx[ (partial)]: …` of pytest tests and Vitest test names `TC-xxx / REQ-xxx[ (partial)]: …` in `frontend/src/`;
 - the pytest and Vitest JUnit XML results;
+- the system and manual test records `docs/test/results/TC-xxx-<name>.md` *(v2.2)* — one Markdown file per run of a system test (load, soak, fault injection) or manual test (usability walkthrough, laptop chart test), starting with the front matter `tc`, `req`, `level` (`system` / `manual`), `result` (`PASS` / `FAIL`), `date`, `commit`, `executed_by`; a FAIL record is committed like a PASS record;
 - the risk register `docs/risk/risk-register.md` (for risks that no requirement references yet).
 
 A test tagged **`(partial)`** verifies only part of a requirement's acceptance criteria. A requirement whose passing tests are all partial is shown **PARTIAL** and does not count as verified (RCM-010, RSK-12).
@@ -529,3 +533,16 @@ Quality check of the v2.1 changes against §5.1:
 - **Singular / verifiable:** REQ-025 has one capability (escalation) with a dashboard part; both parts have their own acceptance criteria and the test split is named in the Verification row.
 - **Consistent:** REQ-006 v2.0 asked for old and new threshold values in the audit entry, which contradicted the data-contract rule that audit details never contain values (§2.5). v2.1 keeps the contract rule and asks for the names of the changed vitals; the implementation (PLN-09) already behaves this way.
 - **Traceable:** the new risks RISK-011 – RISK-013, created by the Sprint 3 control measures (ISO 14971 §7.5), are listed in the Related risks rows of the requirements that control them, so the generated matrix shows their verification state.
+
+### 5.5 Clarifications recorded in v2.2 (Sprint 4, PLN-21)
+
+Features are frozen since `v0.3` (SDP §2.1). v2.2 therefore changes no statement, priority, limit or ID; it only removes ambiguities found while verifying.
+
+| Item | Clarification | Why |
+| --- | --- | --- |
+| REQ-011 audit scope | Device readings are not audited one by one; user reads of readings are | ADR-002 §4 left it "to be confirmed in the SRS"; read literally, "every change of patient data" would demand ≈ 1.7 million audit entries per day |
+| REQ-016 inputs | System and manual tests count through their test records (`docs/test/results`) | They produce no JUnit file; without a defined input their result could only be claimed, not traced (RCM-010) |
+| REQ-016 PDF | Content of the compliance report PDF named in criterion (6) | v2.0 – v2.1 said only "PDF follows in R4"; release criterion 5 needs a checkable definition |
+| Audit volume of the ward refresh (RSK-35) | **Open:** `GET /patients` every 5 s is audited per call (≈ 720 entries per hour per dashboard). The requirement is met as written; whether to audit list reads per session instead is a team decision for the release close-out | A change would alter what REQ-011 audits, so it is not made without the team (SDP §2.1) |
+
+Quality check of v2.2 against §5.1: the clarifications make REQ-011 and REQ-016 **unambiguous** and **verifiable** without changing their scope. TC-016 checks the records and the PDF. TC-011 checks every audited action but has no test yet that a device reading creates **no** audit entry; this gap is handed to the TC-011 owner (Bahadır) instead of being claimed as verified.
