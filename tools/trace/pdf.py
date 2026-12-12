@@ -63,7 +63,7 @@ ACTIVITIES: tuple[Activity, ...] = (
         "4.2",
         "Risk management (ISO 14971)",
         "Risk management plan, risk register (S × P, RCM, residual risk) and risk management report",
-        ("docs/risk/risk-management-plan.md", "docs/risk/risk-register.md"),
+        ("docs/risk/risk-management-plan.md", "docs/risk/risk-register.md", "docs/risk/risk-management-report.md"),
     ),
     Activity("4.3", "Software safety classification", "Class B with rationale (SDP §1.3)", ("docs/SDP.md",)),
     Activity("5.1", "Software development planning", "Software Development Plan", ("docs/SDP.md",)),

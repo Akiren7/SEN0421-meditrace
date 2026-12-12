@@ -599,6 +599,8 @@ def test_record_front_matter_variants_are_accepted(tmp_path):
         ("---\n" + RECORD.replace("03893c2", "HEAD") + "---\n", "is not a git commit hash"),
         ("---\n" + RECORD + "tc: TC-002\n---\n", "is given twice"),
         ("---\n" + RECORD + "just text\n---\n", "expected 'key: value'"),
+        ("---\n" + RECORD + "partal: true\n---\n", "unknown key: partal"),
+        ("---\n" + RECORD + "partial: yes\n---\n", "is not true or false"),
     ],
 )
 def test_malformed_record_is_rejected_with_reason(tmp_path, text, reason):

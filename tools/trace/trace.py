@@ -62,7 +62,8 @@ Expected input formats
        ---
 
    A PASS record counts like a passing non-partial test of every listed requirement, a FAIL
-   record like a failing test. ``# comments`` and quotes are allowed. A malformed record is
+   record like a failing test. ``# comments`` and quotes are allowed. A malformed record (also one
+   with an unknown key, e.g. ``partal``) is
    ignored with a warning, and makes ``--fail-on-failing`` exit with 2.
 
 ``(partial)`` marks a test that verifies only part of a requirement's acceptance criteria
@@ -121,6 +122,7 @@ PRIORITIES = ("Must", "Should", "Optional", "Reserved")
 # System and manual test records (docs/test/results/TC-*.md)
 RECORD_GLOB = "TC-*.md"
 RECORD_REQUIRED = ("tc", "req", "level", "result", "date", "commit", "executed_by")
+RECORD_OPTIONAL = ("partial",)
 RECORD_LEVELS = ("system", "manual")
 TC_ONLY = re.compile(r"TC-\d{3}")
 REQ_ONLY = re.compile(r"REQ-\d{3}")
@@ -465,6 +467,11 @@ def _front_matter(text: str) -> dict[str, str | list[str]]:
 def parse_test_record(path: Path, root: Path) -> TestRecord:
     """Parse and check one ``TC-*.md`` record; raise RecordError with the reason."""
     values = _front_matter(_read(path))
+    # A misspelled optional key ("partal: true") must not turn a partial run into a full one.
+    unknown = [k for k in values if k not in RECORD_REQUIRED + RECORD_OPTIONAL]
+    if unknown:
+        allowed = ", ".join(RECORD_REQUIRED + RECORD_OPTIONAL)
+        raise RecordError(f"unknown key: {', '.join(unknown)} (allowed: {allowed})")
     missing = [k for k in RECORD_REQUIRED if not values.get(k)]
     if missing:
         raise RecordError(f"missing or empty: {', '.join(missing)}")
