@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Status | **Accepted** (Sprint 3, 28.11.2026; section 5 added after review on 28.11.2026) |
+| Status | **Accepted** (Sprint 3, 28.11.2026; section 5 added after review on 28.11.2026; hash anchor (§4) and the v1.0 decision on the WebSocket token (§5) added in Sprint 4, 12.12.2026, PLN-22) |
 | Decided by | Bahadır Duran (Backend & Security Developer); team decision D-05; reviewed in the PLN-10 pull request (reviewer: Ege Arıcan) |
-| Issues | PLN-10; closes the remaining part of PLN-08 (#8, `pytest-cov` pin, RSK-18) |
+| Issues | PLN-10; closes the remaining part of PLN-08 (#8, `pytest-cov` pin, RSK-18); token masking PR #26; Sprint 4: PLN-22 (#34) |
 | Requirements / risks | REQ-008 (login, lockout), REQ-009 (roles), REQ-011 (audit log), REQ-012 (`AUTH_FAILURE` hazard events), REQ-013 (Admin-only pairing) · RISK-006 (unauthorised access), RISK-007 (health-data leak) |
 | Components | ARC-005 Auth & RBAC (`backend/app/auth/`), ARC-006 Audit Log (`backend/app/audit/`), ARC-007 Encrypted Data Layer (`users`, `audit_log` tables) |
 
@@ -50,6 +50,11 @@ Until Sprint 2 every endpoint was open. REQ-008/009/011 require logins, the role
   2. **Hash chain:** `entry_hash = SHA-256(prev_hash + canonical JSON of the entry)`, first `prev_hash` = 64 zeros. `verify_chain()` recomputes it and reports the first broken entry, which also detects edits made with the triggers dropped (e.g. directly in the database file).
 - Appends are serialised (process lock + PostgreSQL advisory lock), otherwise two parallel requests could chain to the same predecessor.
 - `detail` texts contain only rule names, counts and IDs — never vital values, patient names or passwords (A6.2, KVKK). Patient IDs are pseudonymous ward numbers.
+- **Hash anchor (Sprint 4, PLN-22).** The chain alone proves nothing against someone who can write to the database: after editing an entry they can recompute every later hash, and `verify_chain()` is satisfied again. The newest hash is therefore written down **outside** the database:
+  1. `python -m app.audit.verify` (in the API environment, e.g. `docker compose exec api python -m app.audit.verify`) verifies the whole chain and prints the head: `write down <id>:<entry_hash> outside the database`. Exit code 0 = intact, 1 = broken, 2 = configuration/database error; only IDs, times and hashes are printed, never entry details, keys or the database password.
+  2. The operator copies `<id>:<entry_hash>` to a place the database administrator cannot change: the release notes (at each release), a daily operations note, or a ticket.
+  3. A later check `python -m app.audit.verify --anchor <id>:<entry_hash>` fails (exit 1, "anchored entry has a different hash") if any entry up to the anchored one was changed, deleted or re-chained — `tests/test_audit.py` rewrites a whole chain with the triggers dropped and shows that only the anchor catches it.
+  - Limits: entries **after** the newest anchor are protected only by the triggers and the chain; the anchor is a manual step (no automatic daily job in v1).
 
 ### 5. Tokens in server logs (added after review, 28.11.2026)
 
@@ -57,14 +62,24 @@ Until Sprint 2 every endpoint was open. REQ-008/009/011 require logins, the role
 - **Decision (Sprint 3): mask the token in the log.** `app.auth.log_redaction.TokenRedactingFilter` replaces the value of every `token=` / `access_token=` query parameter by `*`; `create_app()` attaches it to **both** `uvicorn.error` (WebSocket lines) and `uvicorn.access` (HTTP lines). uvicorn configures logging before it imports the app, so the filter stays in place. The filter masks the string arguments **in place**: uvicorn's `AccessFormatter` unpacks exactly five `record.args`; replacing the record by its rendered text with empty `args` (first idea) made every HTTP access line fail with `ValueError` — found only with a real uvicorn process, because `TestClient` does not run uvicorn.
 - **Contract unchanged:** `?token=` stays; no change for the dashboard or `tests/test_rbac.py`.
 - **Residual risk:** the token is still in the URL, so any other component that logs URLs (a reverse proxy in front of the API, browser history on a shared ward PC) needs the same masking. New risk proposed for the register (ISO 14971 §7.5, risk created by the WebSocket push design): **RISK-014** "JWT in the WebSocket URL is written to a server log and reused" — owner Ege.
-- **Stronger alternative for R4 (not decided):** keep tokens out of URLs completely: `POST /ws/ticket` (Bearer header, Doctor/Nurse) returns a single-use ticket valid for 30 s, the WebSocket connects with `?ticket=`; a logged ticket is already used and expired. This changes the A6.3 contract for everybody (new endpoint + matrix row: Bahadır; ticket check in the WebSocket: Ege; ticket request before connecting: Mert; contract: Barış), so it is left for the R4 discussion after the feature freeze.
+- **Stronger alternative discussed for R4:** keep tokens out of URLs completely: `POST /ws/ticket` (Bearer header, Doctor/Nurse) returns a single-use ticket valid for 30 s, the WebSocket connects with `?ticket=`; a logged ticket is already used and expired. This changes the A6.3 contract for everybody (new endpoint + matrix row: Bahadır; ticket check in the WebSocket: Ege; ticket request before connecting: Mert; contract: Barış), so it is left for the R4 discussion after the feature freeze.
+
+### 5a. Decision for release v1.0 (Sprint 4, 12.12.2026, PLN-22 — follow-up of RSK-24)
+
+- **The protocol is not changed for v1.0.** The features are frozen (SDP §2.1, review R3), the dashboard (Mert) and `tests/test_rbac.py` depend on `WS /ws/alarms?token=<jwt>`, and a protocol change on the release day would need new code in three components without time for the R4 tests. `POST /ws/ticket` stays a **recommended future change** (description above).
+- **What protects the token in v1.0:**
+  1. uvicorn log lines mask every `token=` / `access_token=` value (`TokenRedactingFilter`, PR #26, `tests/test_log_redaction.py`, checked with a real uvicorn process);
+  2. our own audit and hazard entries never contain the query string;
+  3. the token lives at most 8 h, is bound to one user and role, and every use is audited with that user (`alarms.subscribe`, `alarm.ack`, `readings.read`, …), so a misuse is traceable to the token's owner.
+  - Not a protection: a leaked token works just as well in an `Authorization` header, so whoever has it can do everything its role can (read patient data, acknowledge alarms) until it expires.
+- **Residual risk (for Ege's evaluation, risk register v4.0):** a token can still leak from a place we do not control — a reverse proxy or browser history on a shared ward PC that keeps full URLs — and be reused until it expires. This belongs to **RISK-006** (unauthorised access) and **RISK-007** (health-data leak); RISK-014 was proposed in Sprint 3 as a separate entry and is not in register v3.0, so the risk owner decides whether to add it or to evaluate it under RISK-006/007. Deployment rule for the release notes: no proxy or access log in front of the API may store query strings unmasked.
 
 ## Consequences
 
 - Every other member uses the same four names (`CurrentUser`, `get_current_user`, `require_roles`, `decode_token`) and `audit(request, user, action, resource, outcome, detail)`.
 - Tests log in through `auth_headers(role)`; pairing in tests needs `auth_headers("Admin")`.
 - The development mode (`uvicorn app.main:app --reload` without keys) creates the demo users only when `DEMO_PASSWORD` is set; no password is hard-coded.
-- The hash chain proves integrity only for someone who trusts the newest hash. Anchoring it outside the database (e.g. printing the last `entry_hash` in the compliance report) is a possible Sprint 4 step.
+- The hash chain proves integrity only for someone who trusts the newest hash. Since Sprint 4 the newest hash is anchored outside the database with `python -m app.audit.verify` (§4); the v1.0 anchor is written into the release notes.
 
 ## Out of scope for v1
 

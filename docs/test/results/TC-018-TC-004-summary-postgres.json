@@ -1,0 +1,90 @@
+{
+  "tool": "tools/perf/load_test.py",
+  "label": "postgres",
+  "database": "PostgreSQL 16.16 (docker compose, pinned digest); API in python:3.12-slim container",
+  "started_at": "2026-12-12T12:27:29+00:00",
+  "finished_at": "2026-12-12T12:37:29+00:00",
+  "config": {
+    "url": "http://localhost:8000",
+    "patients": 20,
+    "rate_per_patient_hz": 1.0,
+    "duration_s": 600.0,
+    "alarms_planned": 240,
+    "critical_spo2": 84,
+    "warmup_s": 10.0,
+    "cooldown_s": 15.0,
+    "percentile_method": "nearest rank"
+  },
+  "environment": {
+    "commit": "03893c2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD",
+    "logical_cpus": 12,
+    "python": "3.12.10"
+  },
+  "readings": {
+    "sent": 12000,
+    "status_counts": {
+      "201": 12000
+    },
+    "offered_rate_per_s": 20.03,
+    "rtt_ms_all": {
+      "count": 12000,
+      "mean": 94.1,
+      "p50": 93.11,
+      "p95": 135.89,
+      "p99": 161.37,
+      "max": 205.16
+    },
+    "rtt_ms_201": {
+      "count": 12000,
+      "mean": 94.1,
+      "p50": 93.11,
+      "p95": 135.89,
+      "p99": 161.37,
+      "max": 205.16
+    },
+    "schedule_lag_ms": {
+      "count": 12000,
+      "mean": 7.11,
+      "p50": 7.06,
+      "p95": 20.7,
+      "p99": 24.58,
+      "max": 26.68
+    },
+    "criterion": "REQ-018: p95 <= 200 ms (HTTP round trip of every POST /readings)",
+    "pass": true
+  },
+  "alarms": {
+    "injected": 240,
+    "received": 240,
+    "missing": 0,
+    "unmatched_high_messages": 0,
+    "latency_ms": {
+      "count": 240,
+      "mean": 96.3,
+      "p50": 97.04,
+      "p95": 135.58,
+      "p99": 157.53,
+      "max": 167.37
+    },
+    "within_3s": 240,
+    "share_within_3s": 1.0,
+    "criterion": "REQ-004 (server side): >= 99 % of alarms received on WS /ws/alarms <= 3 s after t_sent",
+    "pass": true,
+    "ack_status_counts": {
+      "200": 240
+    },
+    "ack_ms": {
+      "count": 240,
+      "mean": 23.59,
+      "p50": 21.25,
+      "p95": 44.33,
+      "p99": 64.02,
+      "max": 69.07
+    },
+    "ws_reconnects": 0
+  },
+  "errors": []
+}

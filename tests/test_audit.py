@@ -294,3 +294,153 @@ def test_only_the_auditor_reads_the_audit_log(client, auth_headers, role):
     assert client.get("/audit", headers=auth_headers(role)).status_code == 403
     assert client.get("/audit").status_code == 401
     assert client.get("/audit", headers=auth_headers("Auditor")).status_code == 200
+
+
+# --- hash anchor CLI: python -m app.audit.verify (PLN-22) -------------------------------------
+
+
+def _anchor_database(tmp_path, entries_count: int = 3):
+    """A SQLite file database with ``entries_count`` audit entries and the API environment for it."""
+    import base64
+
+    data_key, index_key = bytes(range(32)), bytes(range(32, 64))
+    url = f"sqlite:///{tmp_path / 'anchor.db'}"
+    database = Database(url)
+    database.create_all()
+    log = AuditLog(database, FieldCipher(data_key), index_key)
+    for i in range(entries_count):
+        log.write(actor="nurse", role="Nurse", action="patients.list", resource="patients", detail=f"call {i}")
+    env = {
+        "DATABASE_URL": url,
+        "DATA_KEY": base64.b64encode(data_key).decode(),
+        "INDEX_KEY": base64.b64encode(index_key).decode(),
+        "JWT_SECRET": "test-only-jwt-secret-0123456789abcdef",
+    }
+    return database, env
+
+
+def _run_verify(env, *args):
+    import io
+    import json
+
+    from app.audit.verify import main
+
+    out, err = io.StringIO(), io.StringIO()
+    code = main(["--json", *args], environ=env, out=out, err=err)
+    return code, (json.loads(out.getvalue()) if out.getvalue() else None), err.getvalue()
+
+
+def test_verify_cli_prints_the_chain_head_as_anchor(tmp_path):
+    """TC-011 / REQ-011: the CLI verifies the chain and prints the newest id and entry_hash."""
+    database, env = _anchor_database(tmp_path)
+    with open_repository(database, FieldCipher(bytes(range(32))), bytes(range(32, 64))) as repo:
+        newest = repo.list_audit_entries(limit=1)[0]
+    code, report, _ = _run_verify(env)
+    assert code == 0 and report["ok"] and report["entries"] == 3
+    assert report["head"]["id"] == newest.id and report["head"]["entry_hash"] == newest.entry_hash
+    assert report["head"]["timestamp"].endswith("Z")
+    assert "anchor.db" in report["database"]
+    code, report, _ = _run_verify(env, "--anchor", f"{newest.id}:{newest.entry_hash}")
+    assert code == 0 and report["anchor"]["matches"]
+
+    import io
+
+    from app.audit.verify import main
+
+    text_out = io.StringIO()
+    assert main([], environ=env, out=text_out) == 0
+    assert f"write down {newest.id}:{newest.entry_hash}" in text_out.getvalue()
+    assert "call 0" not in text_out.getvalue()  # details are never printed
+    database.dispose()
+
+
+def test_verify_cli_detects_a_rewritten_chain_with_the_anchor(tmp_path):
+    """TC-011 / REQ-011: an edited entry -> exit 1; a recomputed chain still fails against the anchor."""
+    from app.audit.log import canonical_entry, chain_hash
+
+    database, env = _anchor_database(tmp_path)
+    code, report, _ = _run_verify(env)
+    anchor = f"{report['head']['id']}:{report['head']['entry_hash']}"
+    with database.engine.begin() as conn:
+        for trigger in ("audit_log_no_update", "audit_log_no_delete"):
+            conn.execute(text(f"DROP TRIGGER {trigger}"))
+        conn.execute(text("UPDATE audit_log SET actor = 'doctor' WHERE id = 1"))
+    code, report, _ = _run_verify(env)
+    assert (code, report["ok"], report["first_broken_id"]) == (1, False, 1)
+    assert report["head"] is None
+
+    # An attacker recomputes every hash after the edit: the chain is valid again, the anchor is not.
+    with open_repository(database, FieldCipher(bytes(range(32))), bytes(range(32, 64))) as repo:
+        rows = list(repo.iter_audit_chain())
+    prev = GENESIS_HASH
+    with database.engine.begin() as conn:
+        for row in rows:
+            new_hash = chain_hash(prev, canonical_entry(
+                timestamp=row.timestamp, actor=row.actor, role=row.role, action=row.action,
+                resource=row.resource, outcome=row.outcome, detail=row.detail))
+            conn.execute(text("UPDATE audit_log SET prev_hash = :p, entry_hash = :h WHERE id = :id"),
+                         {"p": prev, "h": new_hash, "id": row.id})
+            prev = new_hash
+    code, report, _ = _run_verify(env)
+    assert code == 0 and report["ok"]  # the chain alone cannot see the rewrite ...
+    code, report, _ = _run_verify(env, "--anchor", anchor)
+    assert code == 1 and not report["anchor"]["matches"]  # ... the anchor outside the database can
+    assert report["reason"] == "anchored entry has a different hash"
+    database.dispose()
+
+
+@pytest.mark.parametrize(
+    ("args", "env_change", "message"),
+    [
+        (["--anchor", "12:abc"], {}, "anchor must look like ID:HASH"),
+        (["--anchor", "x:" + "0" * 64], {}, "anchor must look like ID:HASH"),
+        ([], {"DATABASE_URL": "sqlite://", "DATA_KEY": "", "INDEX_KEY": ""}, "in-memory database"),
+        ([], {"JWT_SECRET": ""}, "JWT_SECRET is required"),
+    ],
+)
+def test_verify_cli_reports_usage_and_configuration_errors(tmp_path, args, env_change, message):
+    """TC-011 / REQ-011: bad anchor, in-memory database or missing settings -> exit 2, no traceback."""
+    database, env = _anchor_database(tmp_path, entries_count=1)
+    env = {k: v for k, v in {**env, **env_change}.items() if v}
+    code, report, err = _run_verify(env, *args)
+    assert (code, report) == (2, None)
+    assert message in err
+    database.dispose()
+
+
+def test_verify_cli_reports_an_unknown_anchor_and_a_missing_table(tmp_path):
+    """TC-011 / REQ-011: an anchor id that does not exist -> exit 1; no audit_log table -> exit 2."""
+    database, env = _anchor_database(tmp_path, entries_count=2)
+    code, report, _ = _run_verify(env, "--anchor", "99:" + "a" * 64)
+    assert code == 1 and report["reason"] == "anchored entry not found"
+    with database.engine.begin() as conn:
+        conn.execute(text("DROP TABLE audit_log"))
+    code, report, err = _run_verify(env)
+    assert (code, report) == (2, None) and "cannot read audit_log" in err
+    database.dispose()
+
+
+def test_verify_cli_text_output_for_an_empty_log_and_a_broken_chain(tmp_path):
+    """TC-011 / REQ-011: readable text for an empty log, a broken chain and a failed anchor check."""
+    import io
+
+    from app.audit.verify import main
+
+    database, env = _anchor_database(tmp_path, entries_count=0)
+    out = io.StringIO()
+    assert main([], environ=env, out=out) == 0
+    assert "OK, 0 entries verified" in out.getvalue() and "(empty log)" in out.getvalue()
+
+    log = AuditLog(database, FieldCipher(bytes(range(32))), bytes(range(32, 64)))
+    for i in range(2):
+        log.write(actor="nurse", role="Nurse", action="patients.list", resource="patients", detail=f"call {i}")
+    with database.engine.begin() as conn:
+        conn.execute(text("DROP TRIGGER audit_log_no_update"))
+        conn.execute(text("UPDATE audit_log SET detail = 'edited' WHERE id = 2"))
+    out = io.StringIO()
+    assert main(["--anchor", "2:" + "b" * 64], environ=env, out=out) == 1
+    text_out = out.getvalue()
+    assert "BROKEN at entry id=2: entry content does not match entry_hash" in text_out
+    assert "write down" not in text_out  # no anchor is offered for a broken chain
+    assert "DOES NOT MATCH" in text_out
+    database.dispose()
