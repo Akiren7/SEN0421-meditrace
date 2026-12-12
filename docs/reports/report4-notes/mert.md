@@ -1,20 +1,29 @@
 # Report 4 notes — Mert Eser (Frontend & Test Lead)
 
-Branch `feature/PLN-19-ux-perf-demo`, PR #<fill in> (reviewer: Ege Arıcan). Issues PLN-19 (#31) and PLN-23 (#35).
-Work prepared with Claude Code on my own Windows laptop; all numbers below were measured on that laptop.
+Branch `feature/PLN-19-ux-perf-demo`, PR #40 (reviewer: Ege Arıcan). Issues PLN-19 (#31) and PLN-23 (#35).
+The work was prepared with Claude Code on my own Windows laptop. All numbers below were measured on that laptop on 12.12.2026.
 
 ## Work done
-- **PLN-23 / RSK-34 — Windows Vitest timeouts:** `configure({ asyncUtilTimeout: 5000 })` in `frontend/src/test/setup.ts`. Full suite runs on Windows: in progress.
-- **TC-004 browser side (REQ-004):** in progress.
-- **TC-023 + TC-014 laptop chart test (REQ-023, REQ-014):** in progress.
-- **TC-022 usability walkthrough (REQ-022):** form prepared; sessions with Barış, Ege and Bahadır still to run.
-- **Demo video:** runbook in progress; recording after the merges (≈ 21:00–22:30).
+- **PLN-23 / RSK-34 — Windows Vitest timeouts:** added `configure({ asyncUtilTimeout: 5000 })` in `frontend/src/test/setup.ts` (commit 3767222). Ran the full suite 3 times on my Windows laptop: 55/55 passed in every run (4.4 s / 4.8 s / 4.7 s).
+- **TC-004 browser side (REQ-004) — PASS:** Playwright script `tools/demo/tc004_browser.mjs` with a real Edge window logged in as nurse, simulator 20 patients × 1 Hz, 60 critical readings. 60/60 HIGH alarms were visible in the banner ≤ 3 s after the alarm timestamp (p50 601 ms, p95 993 ms, max 1 016 ms). Evidence: `docs/test/results/TC-004-browser-alarm-latency.md` + CSV/JSON. It complements Bahadır's server-side record.
+- **TC-023 laptop chart test (REQ-023) — FAIL:** 87 000 one-second readings seeded through `POST /readings` (`tools/demo/seed_24h.py`), production build, 5 cold-cache runs (`tools/demo/tc023_chart.mjs`). Render times were 1 839 / 2 209 / 2 070 / 2 003 / 2 334 ms, so only 1 of 5 runs was ≤ 2 s. Evidence: `docs/test/results/TC-023-chart-laptop.md` + JSON.
+- **TC-014 system part (REQ-014) — PASS:** in the same 5 runs the chart used exactly the readings in [now − 24 h, now]. The API returned 86 400 readings, and the 742–758 that were older than 24 h were dropped. Evidence: `docs/test/results/TC-014-chart-window.md`.
+- **TC-022 usability walkthrough (REQ-022):** the form, the tasks and the verdict rule are ready in `docs/test/forms/TC-022-walkthrough-form.md`, and `tools/demo/trigger_high.py` raises a HIGH alarm on demand. **The sessions with Barış, Ege and Bahadır have not been run yet.** The result record `docs/test/results/TC-022-usability-walkthrough.md` will be added after them with the real clicks and seconds.
+- **Demo video:** runbook `docs/demo/demo-script.md` (12 scenes, timings, captions, fallbacks) and launcher `tools/demo/run_demo.ps1`. The launcher starts the backend on a file database, so the active alarms survive the restart in scene 7. Recording after the merges (≈ 21:00–22:30); length, tool and problems will be added here afterwards.
 
 ## Problems encountered and how they were handled
 | # | Problem | Impact | How it was detected (test, CI, review, analysis) | What we did | Status |
 | - | ------- | ------ | ------------------------------------------------ | ----------- | ------ |
+| 1 | My laptop has Python 3.15.2 and Node 26.13.1. The setup (A7) expects Python 3.12 and Node 22. | The measurements did not run on the CI versions. | `python --version` and `node --version` during the setup. | Created a venv with Python 3.15. `pip install -r backend/requirements.txt httpx` worked and pytest passed. Vitest 55/55 passed on Node 26. The versions are written in every evidence record. | Accepted (documented) |
+| 2 | Docker is not installed on my laptop, so the PostgreSQL stack (`docker compose up`) could not be used for the measurements. | The browser measurements ran on SQLite, not PostgreSQL. | `docker` command not found. | Used a file SQLite database with the dummy keys of `.env.example`, not the in-memory mode, because Bahadır found that the in-memory mode shares one connection between threads and breaks under parallel requests (TC-018 record). Written in each record under "Deviations". | Accepted (documented) |
+| 3 | Seeding 24 h of readings (87 000) through `POST /readings` is slow: about 120–136 readings/s on a file SQLite database, 731 s in total. | Planned time for TC-023 grew. | Progress output of `tools/demo/seed_24h.py` and a row count in the database. | Kept the API path, so each reading goes through validation, encryption and the Alarm Engine like a real one. Used the waiting time for the demo runbook and the TC-022 form. | Resolved |
+| 4 | **TC-023 fails:** opening the 24-h chart takes 1.8–2.3 s on my laptop (target ≤ 2 s in all runs). A dry run with ≈ 38 000 readings took 1.4 s, so the time grows with the amount of data. | REQ-023 (Should) is not verified for v1.0. | Measurement with the dashboard's own Performance API marks (TC-023 record). | Recorded honestly as FAIL. Probable cause (not profiled): the dashboard downloads and parses all 86 400 readings, then downsamples to 1 000 points per vital. A fix (server-side downsampling or an aggregate endpoint) would be a new feature, and features are frozen (A4). **Proposal for the release notes:** known limitation of v1.0, fix after the release. | Open (release notes) |
+| 5 | After the seeding stopped, the TC-023 test patient `SIM-P900` raised a HIGH data-loss alarm that escalated after 60 s and stayed in the banner during the TC-004 run. | Could have been mixed into the TC-004 results. | Screenshot of the measurement window. | Correct system behaviour (REQ-003, REQ-025). The TC-004 script counts only the alarms it caused (patient + reading timestamp), and this alarm existed before the run. Written in the TC-004 record. | Resolved |
+| 6 | The TC-004 latency is measured from the reading timestamp, which the script rounds down to the whole second, not from "validation complete". | The measured values can be up to ≈ 1 s too high. | Analysis of the script (p50 ≈ 600 ms). | Kept, because the error only makes the result worse, and documented it. All 60 alarms were still ≤ 1.02 s. | Accepted (documented) |
+| 7 | TC-022 needs the other three members for about 10 minutes each, on the evening of the deadline. | REQ-022 stays PARTIAL until the sessions are done. | Planning. | Form, tasks and alarm trigger prepared so a session takes ≈ 10 min. Sessions to be done after the merges, then the record is added. | Open |
 
 ## Time spent
 - Approx. real hours this sprint: <leave empty — filled at the close-out>
 
 ## Lessons learned (2–4 sentences, for the final report)
+Measuring on the real stack showed a problem that the unit tests could not: the 24-h chart is correct (TC-014) but too slow on a laptop once all 86 400 readings are loaded (TC-023). Using the dashboard's own Performance API marks made the browser measurements repeatable and comparable with what a user sees on screen. Writing down every deviation (same machine, SQLite instead of PostgreSQL, other Python/Node versions) made the results honest even where the setup was not ideal.
