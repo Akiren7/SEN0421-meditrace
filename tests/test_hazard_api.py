@@ -1,6 +1,7 @@
 """API tests of ``GET /hazards`` (ARC-004, REQ-012), using the shared fixtures (A6.4)."""
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -42,7 +43,12 @@ def test_hazard_log_lists_events_with_risk_ids_newest_first(service, client, haz
     ]
     assert set(events[0]) == {"id", "timestamp", "patient_id", "device_id", "event_type", "risk_id", "detail"}
     assert events[0]["timestamp"] == "2026-11-28T10:00:10Z"
-    assert all("140" not in e["detail"] for e in events)  # no vital values (KVKK)
+    # No vital values (KVKK). Exact formats instead of `"140" not in detail`: the DATA_LOSS
+    # detail contains a random alarm UUID, which can contain "140" (flaky test found in R4).
+    details = {e["event_type"]: e["detail"] for e in events}
+    assert re.fullmatch(r"RCM-002b rate-of-change limit exceeded for hr; reading \d+", details["ARTEFACT_SUSPECTED"])
+    assert re.fullmatch(r"RCM-001 no valid reading for >= 10 s; alarm [0-9a-f-]{36}", details["DATA_LOSS"])
+    assert "350" not in details["IMPLAUSIBLE_VALUE"]
 
 
 def test_hazard_log_limit_and_roles(service, client, hazards_logged):

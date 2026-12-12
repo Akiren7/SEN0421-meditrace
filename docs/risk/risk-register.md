@@ -2,34 +2,35 @@
 
 | Item | Value |
 | --- | --- |
-| Version | 3.0 (Sprint 3, PLN-14). Version 2.0: Sprint 2 (PLN-03); version 1: Progress Report 1, Annex C. |
+| Version | 4.0 (Sprint 4, PLN-20: final residual risk evaluation). Version 3.0: Sprint 3 (PLN-14); 2.0: Sprint 2 (PLN-03); 1: Progress Report 1, Annex C. |
 | Owner / reviewer | Ege Arıcan (Risk Management Lead) / Barış Bağbekleyen (Project & Standards Lead) |
 | Criteria | S, P, regions and status vocabulary are defined in [`risk-management-plan.md`](risk-management-plan.md) §4–6 |
-| Status date | 2026-11-28 |
+| Status date | 2026-12-12 |
 
 IDs are never renumbered. New items continue from the last number. RCM-002b and RCM-005b are refinements of RCM-002 and RCM-005.
 
 ## 1. Register
 
-*Residual* values are the **estimates after risk control**. They become final only after the RCMs are verified and the residual risk is evaluated in R4 (plan §7). Regions: A = acceptable, ALARP, U = unacceptable.
+*Residual* is the **final residual risk of v4.0** (residual risk evaluation, ISO 14971 §7.3, §3.8 below). A value below the initial one is claimed only where the control is verified by a passing test or a system-test record (plan §6). Two values depend on records written tonight and are marked *pending*: they are confirmed in the TC-024 record PR (v4.1). Regions: A = acceptable, ALARP, U = unacceptable.
 
 | Risk ID | Hazardous situation | Harm | S | P | Score | Region | Control measure (RCM) | REQ | TC | Residual S × P | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| RISK-001 | Device or network drop goes unnoticed | Deterioration noticed late | 4 | 3 | 12 | U | RCM-001 data-loss technical alarm (HIGH) after 10 s | REQ-003, REQ-024 | TC-003, TC-024 | 4×1 = 4 (A) | RCM-001 implemented and wired (R3): 1 Hz tick, registration at pairing and at start-up, measured on the server clock. Verified at unit and service level (TC-003, §3.4). Restart reload TC-024 (partial) passing; 8 h soak TC-024 in R4. |
-| RISK-002 | Artefact or faulty reading enters the system | False alarm, or a real alarm masked | 3 | 4 | 12 | U | RCM-002 plausibility range check; **RCM-002b rate-of-change artefact check (new, R2)** | REQ-002, REQ-019 | TC-002, TC-019 | 3×2 = 6 (ALARP) | RCM-002 implemented (R2, TC-002 ingestion). RCM-002b implemented – unit verified (TC-002, R2) and wired (R3): LOW alarm + ARTEFACT_SUSPECTED hazard event (TC-012). Residual P unchanged after the first simulator review (§3.7). |
-| RISK-003 | Alarm reaches the dashboard late | Delayed intervention | 4 | 2 | 8 | ALARP | RCM-003 3 s deadline after validation, audible HIGH alarm, WebSocket push | REQ-004, REQ-005, REQ-018, REQ-020 | TC-004, TC-005, TC-018, TC-020 | 4×1 = 4 (A) | Server side implemented (R3): `WS /ws/alarms` with snapshot + live events (`test_websocket_snapshot_then_live_events`, TC-004 partial). Dashboard client in PLN-12; load test TC-004 in R4. New risk from the push channel: RISK-013. |
-| RISK-004 | Unauthorized user changes a threshold | Alarm silenced | 4 | 2 | 8 | ALARP | RCM-004 threshold change Doctor-only, every change audited | REQ-006 | TC-006 | 4×1 = 4 (A) | Implemented – verified (R3): Doctor-only `PUT /patients/{id}/thresholds`, 403 for the other roles, 422 for inconsistent values, audited `thresholds.update` with vital names only (TC-006 in `test_alarm_api.py`, role matrix TC-009). Overrides are stored encrypted and survive a restart. |
-| RISK-005 | Alarm closes unnoticed, or alarm fatigue | Critical condition missed | 3 | 3 | 9 | ALARP | RCM-005 acknowledgement required, three priorities, smart validation; **RCM-005b escalation of an unacknowledged HIGH alarm after 60 s (accepted for R3)** | REQ-005, REQ-007, REQ-015, REQ-022, REQ-024 | TC-005, TC-007, TC-015, TC-022, TC-024 | 3×2 = 6 (ALARP); target 3×1 = 3 (A) when RCM-005b is verified | Life cycle D-02 (latching HIGH, acknowledgement) and RCM-005b (D-03) implemented – verified at engine, service and API level (TC-007, TC-025, R3, §3.4). Residual **not** lowered yet: the repeated audible alert on the dashboard (PLN-12) is not verified (§4). New risks from these controls: RISK-011, RISK-012. |
+| RISK-001 | Device or network drop goes unnoticed | Deterioration noticed late | 4 | 3 | 12 | U | RCM-001 data-loss technical alarm (HIGH) after 10 s | REQ-003, REQ-024 | TC-003, TC-024 | 4×1 = 4 (A) — *pending TC-024 record* | RCM-001 verified at unit, service and API level (TC-003) and in TC-019 (no false DATA_LOSS in 1 h with 10 % faulty input). Restart: reload tests TC-024 (partial) pass; the 8 h soak + restart (`tools/perf/soak_test.py`, `docs/test/results/TC-024-soak-restart.md`) ends ≈ 00:00. If it fails, the residual stays 4×2 and is justified in the report. |
+| RISK-002 | Artefact or faulty reading enters the system | False alarm, or a real alarm masked | 3 | 4 | 12 | U | RCM-002 plausibility range check; **RCM-002b rate-of-change artefact check (new, R2)** | REQ-002, REQ-019 | TC-002, TC-019 | 3×2 = 6 (**ALARP, accepted**) | RCM-002 verified (TC-002) and under load: TC-019 fault injection (`docs/test/results/TC-019-fault-injection.md`: every out-of-range reading invalid + IMPLAUSIBLE_VALUE, none forwarded). RCM-002b verified (TC-002, TC-012). Not lowered: gradual artefacts are not detected, and abrupt artefacts into the critical range give false HIGH alarms by design (RSK-33). Justification: §3.8 and risk management report §4. |
+| RISK-003 | Alarm reaches the dashboard late | Delayed intervention | 4 | 2 | 8 | ALARP | RCM-003 3 s deadline after validation, audible HIGH alarm, WebSocket push | REQ-004, REQ-005, REQ-018, REQ-020 | TC-004, TC-005, TC-018, TC-020 | 4×1 = 4 (A) — *pending TC-004 records* | Push verified functionally (server: `test_websocket_snapshot_then_live_events`; dashboard: Vitest `TC-004 / REQ-004 (partial): an alarm event on the WebSocket appears in the banner and the alarm list without reload`). The criterion "≥ 99 % ≤ 3 s at 20 × 1 Hz" is measured this sprint by TC-004 (server part Bahadır, browser part Mert). If a TC-004 record fails, the residual stays 4×2 and is justified in the report. New risk from the push channel: RISK-013. |
+| RISK-004 | Unauthorized user changes a threshold | Alarm silenced | 4 | 2 | 8 | ALARP | RCM-004 threshold change Doctor-only, every change audited | REQ-006 | TC-006 | 4×1 = 4 (A) | Verified (R3): Doctor-only `PUT /patients/{id}/thresholds`, 403 for the other roles, 422 for inconsistent values, audited `thresholds.update` with vital names only (TC-006 in `test_alarm_api.py`, Vitest TC-006 partial, role matrix TC-009). Overrides are stored encrypted and survive a restart. |
+| RISK-005 | Alarm closes unnoticed, or alarm fatigue | Critical condition missed | 3 | 3 | 9 | ALARP | RCM-005 acknowledgement required, three priorities, smart validation; **RCM-005b escalation of an unacknowledged HIGH alarm after 60 s (accepted for R3)** | REQ-005, REQ-007, REQ-015, REQ-022, REQ-024 | TC-005, TC-007, TC-015, TC-022, TC-024 | **3×1 = 3 (A)** (lowered in v4.0) | All parts of RCM-005 / RCM-005b are verified: engine, service and API (TC-007, TC-025, §3.4) **and** dashboard (Vitest `TC-025 / REQ-025 (partial): an escalated HIGH alarm shows the ESCALATED mark and the alert sound repeats faster until acknowledged` and the TC-007 acknowledgement tests, PR #25). Usability of the acknowledgement: TC-022 walkthrough (Mert, this sprint). The alarm-fatigue share of artefact HIGH alarms is evaluated under RISK-002. New risks from these controls: RISK-011, RISK-012. |
 | RISK-006 | Unauthorized access (password guessing, out-of-role API call) | Misuse of data or settings | 3 | 3 | 9 | ALARP | RCM-006 Argon2 hashing, lockout after 5 failures, per-endpoint RBAC | REQ-008, REQ-009 | TC-008, TC-009 | 3×1 = 3 (A) | Implemented – verified (R3, PLN-10, PR #15: TC-008, TC-009 role matrix incl. the alarm routes). New risk from the lockout: RISK-012. |
 | RISK-007 | Health-data leak after a database compromise | Privacy breach (KVKK) | 3 | 2 | 6 | ALARP | RCM-007 AES-256-GCM field encryption, append-only audit log | REQ-010, REQ-011 | TC-010, TC-011 | 3×1 = 3 (A) | Encryption implemented (R2, TC-010); alarm values and threshold overrides also encrypted (R3, TC-010 partial). Append-only audit log verified (R3, PLN-10, TC-011); alarm, threshold and hazard routes write audit entries. |
 | RISK-008 | Reading attached to the wrong patient | Wrong-patient intervention | 4 | 2 | 8 | ALARP | RCM-008 1:1 device–patient pairing, unpaired data rejected and hazard-logged | REQ-013 | TC-013 | 4×1 = 4 (A) | Implemented (R2, TC-013); pairing Admin-only since R3 (PLN-10, D-05). |
 | RISK-009 | Smart validation delays the alarm in a real deterioration (risk created by RCM-005, ISO 14971 §7.5) | Delayed intervention | 4 | 2 | 8 | ALARP | RCM-009 validation window limited to 5 readings (5 s), critical values bypass it | REQ-015 | TC-015 | 4×1 = 4 (A) | Implemented – unit verified (TC-015, R2) and live (R3). Re-evaluated for RCM-002b (R2) and D-01 (R3): HR ≤ 40 now bypasses the window. S and P unchanged. |
-| RISK-010 | Compliance report shows an untested REQ as satisfied | Unverified safety measure released | 3 | 2 | 6 | ALARP | RCM-010 report built only from real CI results, missing or failing tests flagged | REQ-016 | TC-016 | 3×1 = 3 (A) | In progress (R3, PLN-13): PARTIAL status for partially verified requirements (RSK-12). My partial tests are tagged `(partial)` (A8.3). |
+| RISK-010 | Compliance report shows an untested REQ as satisfied | Unverified safety measure released | 3 | 2 | 6 | ALARP | RCM-010 report built only from real CI results, missing or failing tests flagged | REQ-016 | TC-016 | 3×1 = 3 (A) | Verified (R3, PLN-13, TC-016): PARTIAL status for partially verified requirements (RSK-12); PASS/FAIL system-test records read by the reporter from R4 (PLN-21). |
 | **RISK-011** *(new, R3)* | Escalation re-alerts add alarm noise (risk created by RCM-005b, §7.5) | Alarm fatigue, critical condition missed | 3 | 2 | 6 | ALARP | RCM-011: escalation only for HIGH alarms, only once per alarm (D-03), never after acknowledgement; MEDIUM/LOW never escalated | REQ-025 | TC-025 | 3×1 = 3 (A) | Implemented – unit and service verified (R3, §3.5). |
 | **RISK-012** *(new, R3)* | A Nurse/Doctor account is locked (REQ-008 lockout) while a HIGH alarm is active, so the alarm cannot be acknowledged at the central station (risk created by RCM-006, §7.5) | Delayed response to a HIGH alarm | 3 | 2 | 6 | ALARP | RCM-012: lockout is per account, so other staff can acknowledge; an unacknowledged HIGH alarm is escalated on every dashboard after 60 s; bedside alarms are unaffected (external); treating the patient never needs the acknowledgement | REQ-008, REQ-025 | TC-008, TC-025 | 3×1 = 3 (A) | Controls verified (R3): `test_lockout_is_per_account` (TC-008, PLN-10) and the TC-025 escalation tests (§3.5). |
-| **RISK-013** *(new, R3)* | The WebSocket connection drops silently, so new or changed alarms are not shown (risk created by RCM-003 push, §7.5) | Delayed intervention | 4 | 2 | 8 | ALARP | RCM-013: full snapshot of open alarms on every (re)connect; visible "connection lost" warning and automatic reconnect on the dashboard; HIGH alarms latch until acknowledged; bedside alarms (external) | REQ-004, REQ-007 | TC-004 (partial), TC-007 | 4×1 = 4 (A) | Server side verified (R3): snapshot of all open alarms on every connect (`test_websocket_snapshot_then_live_events`, role matrix `WS /ws/alarms`). Client warning and reconnect in PLN-12, not verified yet (§3.5). |
+| **RISK-013** *(new, R3)* | The WebSocket connection drops silently, so new or changed alarms are not shown (risk created by RCM-003 push, §7.5) | Delayed intervention | 4 | 2 | 8 | ALARP | RCM-013: full snapshot of open alarms on every (re)connect; visible "connection lost" warning and automatic reconnect on the dashboard; HIGH alarms latch until acknowledged; bedside alarms (external) | REQ-004, REQ-007 | TC-004 (partial), TC-007 | **4×1 = 4 (A)** (lowered in v4.0) | All parts verified: server snapshot on every connect (`test_websocket_snapshot_then_live_events`, role matrix `WS /ws/alarms`) and dashboard (Vitest `shows "live alarms not connected" after 5 s without a WebSocket connection and hides it when connected`, `reconnects with back-off after the WebSocket drops and receives a fresh snapshot`, PR #25). WebSocket reconnects are also counted in the TC-024 soak. |
+| **RISK-014** *(new, R4)* | The JWT in the WebSocket URL (`?token=`) is written to a server log and reused by someone who can read the log (risk created by the RCM-003 push design, §7.5; found in the review of PR #15, ADR-002 §5) | Misuse of data or settings for up to 8 h (one token lifetime) | 3 | 2 | 6 | ALARP | RCM-014: `TokenRedactingFilter` masks `token=` / `access_token=` on both uvicorn loggers (`uvicorn.error` for WebSocket lines, `uvicorn.access`); own code never logs tokens; tokens expire after 8 h | REQ-009, REQ-011 | TC-009 (`tests/test_log_redaction.py`) | 3×1 = 3 (A) | Verified (PR #26): `test_token_in_uvicorn_log_lines_is_masked`, `test_create_app_installs_the_filter_on_both_uvicorn_loggers_once`, `test_masked_lines_still_work_with_uvicorn_formatters`. Remaining exposure (a reverse proxy or browser history that logs URLs) is outside the v1 deployment; one-time WebSocket tickets stay a proposal (§3.8). |
 
-**Summary.** 13 risks. Before control: 2 unacceptable, 11 ALARP. After control (estimated): 11 acceptable, 2 ALARP (RISK-002 and RISK-005), 0 unacceptable. Of the new risks, RISK-011 and RISK-012 have verified controls; RISK-013 is waiting for the dashboard reconnect test. RISK-011 – RISK-013 were added in Sprint 3 as risks created by new control measures (§3.5).
+**Summary (v4.0).** 14 risks. Before control: 2 unacceptable, 12 ALARP. After control: **13 acceptable, 1 ALARP (RISK-002, accepted with justification), 0 unacceptable**. RISK-001 and RISK-003 are acceptable *pending* tonight's TC-024 and TC-004 records. RISK-011 – RISK-013 (Sprint 3) and RISK-014 (Sprint 4) are risks created by control measures (ISO 14971 §7.5).
 
 ### 1.1 Risk matrix positions
 
@@ -39,17 +40,17 @@ Before control:
 | --- | --- | --- | --- | --- | --- |
 | **5** | | | | | |
 | **4** | | RISK-003, RISK-004, RISK-008, RISK-009, RISK-013 | RISK-001 | | |
-| **3** | | RISK-007, RISK-010, RISK-011, RISK-012 | RISK-005, RISK-006 | RISK-002 | |
+| **3** | | RISK-007, RISK-010, RISK-011, RISK-012, RISK-014 | RISK-005, RISK-006 | RISK-002 | |
 | **2** | | | | | |
 | **1** | | | | | |
 
-After control (estimated residual):
+After control (final residual, v4.0):
 
 | S \ P | 1 | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- | --- |
 | **5** | | | | | |
 | **4** | RISK-001, RISK-003, RISK-004, RISK-008, RISK-009, RISK-013 | | | | |
-| **3** | RISK-006, RISK-007, RISK-010, RISK-011, RISK-012 | RISK-002, RISK-005 | | | |
+| **3** | RISK-005, RISK-006, RISK-007, RISK-010, RISK-011, RISK-012, RISK-014 | RISK-002 | | | |
 | **2** | | | | | |
 | **1** | | | | | |
 
@@ -64,8 +65,8 @@ ISO 14971 §7.1 lists three control options in priority order: inherent safety b
 | **RCM-002b** | Rate-of-change check. A suspected artefact is not counted in the confirmation window and produces a LOW ARTEFACT_SUSPECTED alarm and hazard event (§3.1). | Protective | RISK-002 | REQ-002 | ARC-003 | TC-002, TC-012 | Implemented – unit verified (R2), wired and service verified (R3) |
 | RCM-003 | 3 s alarm deadline after validation, WebSocket push (not polling), audible HIGH alarm | Inherent by design (push) + protective | RISK-003 | REQ-004, REQ-005 | ARC-003, ARC-008 | TC-004, TC-005 | Server push implemented (R3); dashboard PLN-12; load test R4 |
 | RCM-004 | Thresholds changeable only by Doctor, every change audited | Protective | RISK-004 | REQ-006 | ARC-003, ARC-005, ARC-006 | TC-006 | Implemented – verified (R3) |
-| RCM-005 | HIGH alarm stays until acknowledged (D-02), three priorities, smart validation | Protective | RISK-005 | REQ-005, REQ-007, REQ-015 | ARC-003, ARC-008 | TC-005, TC-007, TC-015 | Engine, service and API verified (R3: TC-005, TC-007, TC-015). Dashboard in PLN-12. |
-| **RCM-005b** | Escalation of a HIGH alarm still ACTIVE 60 s after it was raised: `escalated = true`, `escalated_at`, broadcast, repeated sound on the dashboard; once per alarm (D-03, §3.4) | Protective | RISK-005 | **REQ-025** (SRS v2.1) | ARC-003, ARC-008 | TC-025 | Engine, service and API verified (R3, TC-025). Dashboard re-alert in PLN-12. |
+| RCM-005 | HIGH alarm stays until acknowledged (D-02), three priorities, smart validation | Protective | RISK-005 | REQ-005, REQ-007, REQ-015 | ARC-003, ARC-008 | TC-005, TC-007, TC-015 | Verified: engine, service, API (R3) and dashboard (PR #25) |
+| **RCM-005b** | Escalation of a HIGH alarm still ACTIVE 60 s after it was raised: `escalated = true`, `escalated_at`, broadcast, repeated sound on the dashboard; once per alarm (D-03, §3.4) | Protective | RISK-005 | **REQ-025** (SRS v2.1) | ARC-003, ARC-008 | TC-025 | Verified: engine, service, API (R3) and dashboard re-alert (PR #25) |
 | RCM-006 | Argon2 hashing, 15 min lockout after 5 failures, RBAC on every endpoint | Protective | RISK-006 | REQ-008, REQ-009 | ARC-005 | TC-008, TC-009 | Implemented – verified (R3, PLN-10) |
 | RCM-007 | AES-256-GCM field encryption (incl. alarm values and threshold overrides), only ARC-007 writes to the DB, append-only audit log | Inherent by design + protective | RISK-007 | REQ-010, REQ-011 | ARC-006, ARC-007 | TC-010, TC-011 | Encryption and audit log verified (R2/R3) |
 | RCM-008 | One device ↔ one patient, unpaired data rejected and hazard-logged; pairing Admin-only (D-05) | Protective | RISK-008 | REQ-013 | ARC-002 | TC-013 | Implemented – verified (R2); Admin-only (R3) |
@@ -73,7 +74,8 @@ ISO 14971 §7.1 lists three control options in priority order: inherent safety b
 | RCM-010 | Compliance report only from real CI results, missing or failing tests flagged; PARTIAL status | Protective | RISK-010 | REQ-016 | ARC-009 | TC-016 | In progress (R3, PLN-13) |
 | **RCM-011** *(R3)* | Escalation limited to HIGH alarms, once per alarm, stops at acknowledgement | Inherent by design | RISK-011 | REQ-025 | ARC-003 | TC-025 | Implemented – unit and service verified (R3) |
 | **RCM-012** *(R3)* | Per-account lockout plus escalation to every dashboard; bedside alarms unaffected | Protective (existing measures) | RISK-012 | REQ-008, REQ-025 | ARC-005, ARC-003 | TC-008, TC-025 | Verified (R3): TC-008 `test_lockout_is_per_account`, TC-025 |
-| **RCM-013** *(R3)* | Snapshot of all open alarms on every WebSocket (re)connect; "connection lost" warning and auto-reconnect on the dashboard | Protective | RISK-013 | REQ-004, REQ-007 | ARC-003, ARC-008 | TC-004 (partial), TC-007 | Server snapshot verified (R3); dashboard reconnect in PLN-12 |
+| **RCM-013** *(R3)* | Snapshot of all open alarms on every WebSocket (re)connect; "connection lost" warning and auto-reconnect on the dashboard | Protective | RISK-013 | REQ-004, REQ-007 | ARC-003, ARC-008 | TC-004 (partial), TC-007 | Verified (server R3, dashboard PR #25) |
+| **RCM-014** *(R4)* | Token masking on both uvicorn loggers; tokens never logged by own code; 8 h token lifetime | Protective | RISK-014 | REQ-009, REQ-011 | ARC-005 | TC-009 (`test_log_redaction.py`) | Verified (PR #26) |
 
 ## 3. Risk work per sprint
 
@@ -244,7 +246,55 @@ Other side effects checked, no new record needed:
 
 **Effect on P:** none. The counts are driven by the simulator's invented fault rates, not by ward data (RSK-03, RSK-04). RISK-001 and RISK-002 keep their values; the review is repeated in R4 with the soak (TC-024) and fault-injection (TC-019) runs.
 
+### 3.8 Sprint 4 — final residual risk evaluation (ISO 14971 §7.3, §7.4)
+
+Rule (plan §6): a residual value below the initial one is claimed only where the control is verified by a passing test in CI or a system-test record in `docs/test/results/`. Overall residual risk, benefit-risk and the review of the plan are in [`risk-management-report.md`](risk-management-report.md).
+
+| Risk | Initial | Final residual | Verification evidence (v1.0) | Evaluation |
+| --- | --- | --- | --- | --- |
+| RISK-001 | 4×3 = 12 U | 4×1 = 4 A *(pending TC-024)* | TC-003 (engine, service, API); TC-019 run (0 false DATA_LOSS in 1 h); TC-024 reload tests; TC-024 soak + restart record (≈ 00:00) | Acceptable once the soak record passes; otherwise 4×2 ALARP with justification |
+| RISK-002 | 3×4 = 12 U | **3×2 = 6 ALARP** | TC-002, TC-012, TC-019 record (PostgreSQL, 20 parallel senders: PASS) | **Accepted as ALARP** (decision below) |
+| RISK-003 | 4×2 = 8 ALARP | 4×1 = 4 A *(pending TC-004)* | WebSocket push tests (server + dashboard); TC-004 records (Bahadır, Mert) | Acceptable if TC-004 passes; otherwise 4×2 ALARP with justification |
+| RISK-004 | 4×2 = 8 ALARP | 4×1 = 4 A | TC-006 (API + dashboard), TC-009 role matrix | Acceptable |
+| RISK-005 | 3×3 = 9 ALARP | 3×1 = 3 A | TC-005, TC-007, TC-015, TC-025 (server + dashboard), TC-022 walkthrough | Acceptable (lowered in v4.0) |
+| RISK-006 | 3×3 = 9 ALARP | 3×1 = 3 A | TC-008, TC-009 | Acceptable |
+| RISK-007 | 3×2 = 6 ALARP | 3×1 = 3 A | TC-010, TC-011 | Acceptable |
+| RISK-008 | 4×2 = 8 ALARP | 4×1 = 4 A | TC-013; TC-019 (every unknown-device reading rejected + UNPAIRED_DEVICE) | Acceptable |
+| RISK-009 | 4×2 = 8 ALARP | 4×1 = 4 A | TC-015 (incl. `test_artefact_never_masks_a_critical_value`, D-01 boundaries) | Acceptable |
+| RISK-010 | 3×2 = 6 ALARP | 3×1 = 3 A | TC-016 (PARTIAL status, system-test records) | Acceptable |
+| RISK-011 | 3×2 = 6 ALARP | 3×1 = 3 A | TC-025 | Acceptable |
+| RISK-012 | 3×2 = 6 ALARP | 3×1 = 3 A | TC-008 `test_lockout_is_per_account`, TC-025 | Acceptable |
+| RISK-013 | 4×2 = 8 ALARP | 4×1 = 4 A | server snapshot test + dashboard warning/reconnect tests; reconnects in the TC-024 soak | Acceptable (lowered in v4.0) |
+| RISK-014 | 3×2 = 6 ALARP | 3×1 = 3 A | `tests/test_log_redaction.py` | Acceptable for the v1 deployment |
+
+**Decision on RSK-33 — false HIGH alarms from abrupt artefacts (RISK-002).** In Sprint 3 the simulator review (§3.7) showed that an abrupt artefact that lands in the critical range (e.g. HR jump above 150 bpm) raises an immediate HIGH alarm even though RCM-002b flags it, because the critical bypass always wins (§3.1, decision 1). Options evaluated:
+
+| Option | Effect on RISK-002 (false alarm) | Effect on RISK-009 (delayed real alarm) | Decision |
+| --- | --- | --- | --- |
+| (a) keep "critical bypass wins" | false HIGH alarms remain (alarm fatigue, S = 3) | none | **chosen for v1.0** |
+| (b) confirm "critical **and** suspected artefact" with one more reading | fewer false HIGH alarms | real abrupt critical events (e.g. arrhythmia onset) alarm up to 1 s later (S = 4) | not in v1.0: a new alarm rule after the feature freeze (SDP §2.1) would need its own analysis and verification; candidate for a future version with real artefact data |
+| (c) suppress suspected artefacts | no false HIGH alarms | real abrupt critical events masked | rejected (unacceptable, §3.1) |
+
+Reasons for (a): the harm of a missed or delayed critical value (S = 4) outweighs the harm of a false HIGH alarm (S = 3, alarm fatigue that the bedside monitor and the escalation do not make worse); the false HIGH rate in §3.7 comes from invented simulator fault rates (8 % artefacts), so a clinical rate is unknown (RSK-03, RSK-04); and MediTrace is a secondary monitor. RISK-002 therefore stays **3×2 = 6, ALARP, accepted**, and the behaviour is listed as a known limitation in the release notes.
+
+**Decision on the WebSocket token (RISK-014, ADR-002 §5).** The team chose masking the token in both uvicorn loggers (PR #26) and kept the `?token=` contract. One-time WebSocket tickets (`POST /ws/ticket`) remain a proposal: they would change the A6.3 contract for all four components after the feature freeze. For the v1 deployment (one local backend, no reverse proxy) the residual is acceptable; the release notes state that any proxy in front of the API must mask URLs too.
+
+**Other observations of Sprint 4:**
+- TC-019 found that a reading with the **same device timestamp** as the previous one is accepted and stored a second time (the SRS has no rule for duplicates). A duplicated violating reading counts twice toward the 5-reading window, so a MEDIUM alarm can come one reading earlier (conservative direction); the 24-h chart can show the value twice. No new RISK record: no path to a missed or delayed alarm was found. Proposal for a future version: ignore a reading whose `(device_id, timestamp)` was already stored (open point 14).
+- The simulator's plausible jump is still +45 bpm (below the RCM-002b limit, open point 11). It only affects test data, not the product.
+
 ## 4. Changes to S / P
+
+**Sprint 4 (v4.0):**
+
+| Risk | Change | Reason |
+| --- | --- | --- |
+| RISK-001 … RISK-013 | **No initial S or P value changed.** | No field data; the simulator and soak runs use invented fault rates (§3.7, §3.8). |
+| RISK-005 | Residual lowered 3×2 → **3×1** | Dashboard re-alert and acknowledgement verified (Vitest TC-025 / TC-007, PR #25); open point 9 of v3.0 closed. |
+| RISK-013 | Residual lowered 4×2 → **4×1** | Dashboard warning and reconnect verified (PR #25); open point 8 of v3.0 closed. |
+| RISK-014 | **New** (3×2 = 6 ALARP → 3×1 = 3 A) | Risk created by the WebSocket push design (ADR-002 §5); control verified (PR #26). |
+| RISK-002 | Residual **kept** at 3×2, accepted as ALARP | §3.8 decision on RSK-33. |
+| RISK-001, RISK-003 | Residual 4×1 *pending* | Confirmed or withdrawn with the TC-024 / TC-004 records tonight (v4.1). |
 
 **Sprint 3:**
 
@@ -282,9 +332,12 @@ Closed in Sprint 3 (numbers from version 2.0):
 Still open:
 
 6. The engine tracks one alarm episode per vital, not per direction. If a vital moves from the high side straight to the low side (e.g. HR 130 → 45) without a normal reading in between, the HR alarm stays active and is not lost. However, no new event with the new value is raised (unless the new value is critical). Still accepted for v1; to be reviewed in the R4 residual risk evaluation.
-8. RISK-013: claim the residual reduction once the dashboard warning and reconnect test (PLN-12) passes in CI on `main`.
-9. RISK-005: lower the residual to 3×1 once the dashboard re-alert (TC-025, PLN-12) passes in CI on `main`.
+8. ~~RISK-013 residual~~ — lowered in v4.0 (dashboard warning and reconnect verified, PR #25).
+9. ~~RISK-005 residual~~ — lowered in v4.0 (dashboard re-alert verified, PR #25).
 10. Proposed SRS v2.1 acceptance criterion for REQ-004 (Project & Standards Lead): the dashboard shows a "connection lost" warning when the alarm stream is interrupted (RCM-013).
 11. Simulator (ARC-001): its plausible HR jump (+45 bpm) is below the RCM-002b limit (> 60 bpm), so the `artefact` scenario never exercises RCM-002b (§3.7). Proposal for the simulator owner: a jump of +70 bpm, or a second jump size.
-12. R4: P review with the soak test (TC-024) and fault injection (TC-019) hazard counts; residual risk evaluation and overall residual risk (plan §7).
-13. R4: false HIGH alarms from abrupt artefacts that land in the critical range (§3.7, observation 3). Option to evaluate: a critical value that is also a suspected artefact is confirmed by one more reading. That adds at most 1 s of delay, so it must be weighed against RISK-009.
+12. ~~R4 residual risk evaluation and overall residual risk~~ — done (§3.8, risk management report). P values not changed: the TC-019 and TC-024 runs use invented fault rates.
+13. ~~False HIGH alarms from abrupt artefacts (RSK-33)~~ — decided in §3.8: kept for v1.0 (option a), option (b) for a future version.
+14. Future version: ignore duplicate readings with the same `(device_id, timestamp)` (TC-019 observation, §3.8).
+15. Future version: one-time WebSocket tickets instead of the token in the URL (RISK-014, ADR-002 §5).
+16. TC-024 record PR (v4.1): confirm or withdraw the *pending* residuals of RISK-001 and RISK-003 with the soak and TC-004 records.
