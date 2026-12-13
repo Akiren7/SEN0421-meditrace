@@ -3,10 +3,10 @@
 | Item | Value |
 | --- | --- |
 | Document | Risk management report, part of the risk management file (`docs/risk/`) |
-| Version | 1.1 (Sprint 4, PLN-20) — release `v1.0`; 1.1 confirms RISK-001 and RISK-003 with the TC-024 and TC-004 records |
+| Version | 1.2 (Sprint 4, PLN-20) — release `v1.0`; 1.1 confirms RISK-001 and RISK-003 with the TC-024 and TC-004 records; 1.2 notes that the TC-022 walkthrough was not run (register v4.2, RISK-005 residual unchanged) |
 | Owner | Ege Arıcan, Risk Management Lead |
 | Reviewer | Barış Bağbekleyen, Project & Standards Lead |
-| Inputs | [`risk-management-plan.md`](risk-management-plan.md) v1.0, [`risk-register.md`](risk-register.md) v4.1, SRS v2.1, `docs/traceability.md` (CI), system-test records in `docs/test/results/` |
+| Inputs | [`risk-management-plan.md`](risk-management-plan.md) v1.0, [`risk-register.md`](risk-register.md) v4.2, SRS v2.1, `docs/traceability.md` (CI), system-test records in `docs/test/results/` |
 | Date | 2026-12-12 |
 
 > Educational project: MediTrace processes simulated data only. Nothing in this report is clinical advice or a regulatory submission.
@@ -123,4 +123,4 @@ Approval is given by reviewing and approving the pull request that contains this
 | Ege Arıcan | Risk Management Lead | Author; risk analysis, evaluation, RCM-001/002b/005/005b/009/011/013 | |
 | Barış Bağbekleyen | Project & Standards Lead | Reviewer; SRS, compliance reporter (RCM-010), release | |
 | Bahadır Duran | Backend & Security Developer | RCM-002/006/007/008/012/014 | |
-| Mert Eser | Frontend & Test Lead | Dashboard parts of RCM-003/005/005b/013, usability (TC-022) | |
+| Mert Eser | Frontend & Test Lead | Dashboard parts of RCM-003/005/005b/013, usability (TC-022 component tests; walkthrough not run) | |
