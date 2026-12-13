@@ -17,3 +17,6 @@ coverage.xml
 *.db
 frontend/coverage/
 vitest-report.xml
+# Compliance Reporter outputs of local/CI runs (docs/traceability.md stays tracked)
+/compliance-report.pdf
+/traceability.md

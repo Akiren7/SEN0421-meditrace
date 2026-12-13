@@ -1,4 +1,5 @@
 """Unit tests for the Compliance Reporter v1 (ARC-009, IEEE 1012 integrity level 2)."""
+import re
 import sys
 from pathlib import Path
 
@@ -8,7 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from datetime import UTC, datetime  # noqa: E402
 from textwrap import dedent  # noqa: E402
 
-from tools.trace import trace  # noqa: E402
+import pytest  # noqa: E402
+
+from tools.trace import pdf, trace  # noqa: E402
 
 SAMPLE_SRS = dedent(
     """\
@@ -475,3 +478,224 @@ def test_risk_chain_shows_verification_per_risk(tmp_path):
 
     ok = trace.build_report(repo, repo / "docs" / "SRS.md", write_junit(tmp_path / "ok.xml", ALL_PASS))
     assert trace.RiskLink("RISK-002", [rows_by_id(ok)["REQ-002"]]).verdict == "verified"
+
+
+# ---------------------------------------------------------------------------
+# Sprint 4 (PLN-21): system/manual test records and the compliance report PDF
+# ---------------------------------------------------------------------------
+
+RECORD = dedent(
+    """\
+    tc: TC-001
+    req: [REQ-001]
+    level: system          # system | manual
+    result: PASS           # PASS | FAIL
+    date: 2026-12-13
+    commit: 03893c2        # commit under test
+    executed_by: Bahadır Duran
+    """
+)
+
+
+def write_record(folder: Path, name: str, front: str = RECORD, body: str = "\n**Environment:** CI\n") -> Path:
+    """Write one docs/test/results/TC-*.md record with the given front matter."""
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
+    path.write_text(f"---\n{front}---\n{body}", encoding="utf-8")
+    return path
+
+
+def records_report(repo: Path, junit: Path) -> trace.Report:
+    return trace.build_report(
+        repo, repo / "docs" / "SRS.md", junit, records_dir=repo / "docs" / "test" / "results"
+    )
+
+
+def test_pass_record_turns_partial_into_ok(tmp_path):
+    """TC-016 / REQ-016: a PASS system record counts like a passing full test: PARTIAL becomes OK."""
+    repo = make_repo(tmp_path)
+    add_partial_tests(repo)
+    junit = partial_junit(tmp_path / "r.xml")
+    assert rows_by_id(records_report(repo, junit))["REQ-001"].status == trace.STATUS_PARTIAL
+
+    write_record(repo / "docs" / "test" / "results", "TC-001-simulator-soak.md")
+    report = records_report(repo, junit)
+    row = rows_by_id(report)["REQ-001"]
+    text = trace.render_markdown(report)
+
+    assert row.status == trace.STATUS_OK
+    assert row.requirement.title == "Simulation"
+    assert row.tests_summary == "TC-001 ×2 (2 passed, 1 partial, 1 system record)"
+    assert "TC-001 ×2 (2 passed, 1 partial, 1 system record) | OK |" in text
+    assert (
+        "| `docs/test/results/TC-001-simulator-soak.md` | TC-001 | REQ-001 | system | PASS | "
+        "2026-12-13 | `03893c2` | Bahadır Duran |" in text
+    )
+    assert "System/manual test records in docs/test/results: 1 (1 PASS, 0 FAIL)" in report.summary_lines()
+
+
+def test_fail_record_makes_requirement_failing(tmp_path, capsys):
+    """TC-016 / REQ-016: a FAIL record counts like a failing test: FAILING, strict run exits 1."""
+    repo = make_repo(tmp_path)
+    results = repo / "docs" / "test" / "results"
+    write_record(results, "TC-002-fault-injection.md", RECORD.replace("TC-001", "TC-002").replace("REQ-001", "REQ-002").replace("PASS ", "FAIL "))
+    junit = write_junit(tmp_path / "report.xml", ALL_PASS)
+    report = records_report(repo, junit)
+
+    assert rows_by_id(report)["REQ-002"].status == trace.STATUS_FAILING
+    assert ("Test record", "TC-002", "FAIL in docs/test/results/TC-002-fault-injection.md") in report.open_items()
+    args = ["--root", str(repo), "--junit", str(junit), "--out", str(tmp_path / "t.md"), "--fail-on-failing"]
+    assert trace.main(args) == 1
+    assert "FAILING Must requirements: REQ-002" in capsys.readouterr().out
+
+
+def test_record_front_matter_variants_are_accepted(tmp_path):
+    """TC-016 / REQ-016: quotes, comments, block lists, case and the optional partial flag are read."""
+    folder = tmp_path / "results"
+    path = write_record(
+        folder,
+        "TC-023-laptop-chart.md",
+        "# manual run on Mert's laptop\n"
+        "tc: 'TC-023'\n"
+        "req:\n"
+        "  - REQ-023\n"
+        '  - "REQ-014"\n'
+        "level: Manual\n"
+        "result: fail\n"
+        'date: "2026-12-12"\n'
+        "commit: 03893C2abc\n"
+        "executed_by: Mert Eser\n"
+        "partial: true\n",
+    )
+    record = trace.parse_test_record(path, tmp_path)
+
+    assert (record.tc_id, record.req_ids, record.level, record.result) == (
+        "TC-023",
+        ["REQ-023", "REQ-014"],
+        "manual",
+        "FAIL",
+    )
+    assert (record.date, record.commit, record.partial, record.outcome) == (
+        "2026-12-12",
+        "03893c2abc",
+        True,
+        trace.FAILED,
+    )
+    assert record.path == "results/TC-023-laptop-chart.md"
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("tc: TC-018\nreq: [REQ-018]\n", "does not start with a '---'"),
+        ("---\n" + RECORD, "not closed"),
+        ("---\n" + RECORD.replace("result: PASS", "result: passed") + "---\n", "is not PASS or FAIL"),
+        ("---\n" + RECORD.replace("result: PASS           # PASS | FAIL\n", "") + "---\n", "missing or empty: result"),
+        ("---\n" + RECORD.replace("tc: TC-001", "tc: TC-1") + "---\n", "is not of the form TC-xxx"),
+        ("---\n" + RECORD.replace("[REQ-001]", "[REQ-001, RISK-002]") + "---\n", "req must list REQ-xxx"),
+        ("---\n" + RECORD.replace("[REQ-001]", "[REQ-001") + "---\n", "unbalanced brackets"),
+        ("---\n" + RECORD.replace("level: system", "level: unit") + "---\n", "level 'unit'"),
+        ("---\n" + RECORD.replace("2026-12-13", "2026-13-01") + "---\n", "is not a date"),
+        ("---\n" + RECORD.replace("03893c2", "HEAD") + "---\n", "is not a git commit hash"),
+        ("---\n" + RECORD + "tc: TC-002\n---\n", "is given twice"),
+        ("---\n" + RECORD + "just text\n---\n", "expected 'key: value'"),
+        ("---\n" + RECORD + "partal: true\n---\n", "unknown key: partal"),
+        ("---\n" + RECORD + "partial: yes\n---\n", "is not true or false"),
+    ],
+)
+def test_malformed_record_is_rejected_with_reason(tmp_path, text, reason):
+    """TC-016 / REQ-016: a record that does not follow the front-matter format is rejected with the reason."""
+    path = tmp_path / "TC-018-x.md"
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(trace.RecordError, match=reason):
+        trace.parse_test_record(path, tmp_path)
+
+
+def test_malformed_record_exits_2_in_strict_mode_with_file_name(tmp_path, capsys):
+    """TC-016 / REQ-016: (RCM-010) a malformed record is ignored with a warning; strict mode exits 2 naming the file."""
+    repo = make_repo(tmp_path)
+    write_record(repo / "docs" / "test" / "results", "TC-001-bad.md", RECORD.replace("result: PASS", "result: OK"))
+    junit = write_junit(tmp_path / "report.xml", ALL_PASS)
+    args = ["--root", str(repo), "--junit", str(junit), "--out", str(tmp_path / "t.md")]
+
+    assert trace.main(args) == 0
+    assert "WARNING: malformed test record docs/test/results/TC-001-bad.md: result 'OK'" in capsys.readouterr().out
+    assert trace.main([*args, "--fail-on-failing"]) == 2
+    assert "ERROR: malformed test record docs/test/results/TC-001-bad.md" in capsys.readouterr().out
+    assert "Malformed records (ignored):" in (tmp_path / "t.md").read_text(encoding="utf-8")
+    assert trace.main([*args, "--records", str(tmp_path / "nowhere"), "--fail-on-failing"]) == 2
+
+
+def test_record_for_unknown_requirement_is_reported(tmp_path):
+    """TC-016 / REQ-016: a record that names a requirement missing from the SRS is reported as a warning."""
+    repo = make_repo(tmp_path)
+    write_record(
+        repo / "docs" / "test" / "results",
+        "TC-099-unknown.md",
+        RECORD.replace("TC-001", "TC-099").replace("REQ-001", "REQ-099"),
+    )
+    report = records_report(repo, write_junit(tmp_path / "report.xml", ALL_PASS))
+    expected = "docs/test/results/TC-099-unknown.md: unknown REQ-099"
+
+    assert expected in report.warnings
+    assert ("Warning", "–", expected) in report.open_items()
+    assert f"- {expected}" in trace.render_markdown(report)
+
+
+def test_activity_summary_checks_that_evidence_exists(tmp_path):
+    """TC-016 / REQ-016: the IEC 62304 activity summary marks evidence files as present or missing."""
+    repo = make_repo(tmp_path)  # has docs/SRS.md and tests/, no SDP
+    (repo / "docs" / "test" / "results").mkdir(parents=True)  # empty folder is not evidence
+    summary = {a.clause: dict(evidence) for a, evidence in pdf.activity_summary(repo)}
+
+    assert [a.clause for a in pdf.ACTIVITIES][:4] == ["4.1", "4.2", "4.3", "5.1"]
+    assert summary["5.2"] == {"docs/SRS.md": True}
+    assert summary["5.1"] == {"docs/SDP.md": False}
+    assert summary["5.7"]["docs/test/results"] is False
+    write_record(repo / "docs" / "test" / "results", "TC-001-x.md")
+    assert dict(pdf.activity_summary(repo)[9][1])["docs/test/results"] is True
+
+
+def test_cli_writes_compliance_pdf(tmp_path, capsys):
+    """TC-016 / REQ-016: --pdf writes the compliance report PDF (title page, IEC 62304 summary, matrix, risks, results, open items)."""
+    pytest.importorskip("reportlab")
+    repo = make_repo(tmp_path)
+    write_record(repo / "docs" / "test" / "results", "TC-001-simulator-soak.md")
+    junit = write_junit(tmp_path / "report.xml", ALL_PASS)
+    out_pdf = tmp_path / "out" / "compliance-report.pdf"
+    args = ["--root", str(repo), "--junit", str(junit), "--out", str(tmp_path / "t.md"), "--pdf", str(out_pdf)]
+
+    assert trace.main(args) == 0
+    data = out_pdf.read_bytes()
+    assert data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF")
+    assert "Written: " in capsys.readouterr().out
+    report = records_report(repo, junit)
+    pages = pdf.write_pdf(report, repo, tmp_path / "again.pdf", compress=False)
+    assert pages >= 5  # title page, 1. activities, 2. matrix, 3.+4. risks and results, 5. open items
+    assert len(re.findall(rb"/Type\s*/Page\b(?!s)", (tmp_path / "again.pdf").read_bytes())) == pages
+
+
+def test_pdf_without_reportlab_fails_only_in_strict_mode(tmp_path, capsys, monkeypatch):
+    """TC-016 / REQ-016: without ReportLab --pdf is reported; strict mode exits 2 (release evidence missing)."""
+    monkeypatch.setitem(sys.modules, "reportlab", None)  # import reportlab -> ImportError
+    repo = make_repo(tmp_path)
+    junit = write_junit(tmp_path / "report.xml", ALL_PASS)
+    args = ["--root", str(repo), "--junit", str(junit), "--out", str(tmp_path / "t.md"), "--pdf", str(tmp_path / "c.pdf")]
+
+    assert trace.main(args) == 0
+    assert "WARNING: --pdf needs ReportLab" in capsys.readouterr().out
+    assert trace.main([*args, "--fail-on-failing"]) == 2
+    assert not (tmp_path / "c.pdf").exists()
+
+
+def test_open_items_list_every_requirement_that_is_not_ok(tmp_path):
+    """TC-016 / REQ-016: open items name each non-OK requirement with the reason and each unverified risk."""
+    repo = make_repo(tmp_path)
+    report = trace.build_report(repo, repo / "docs" / "SRS.md", write_junit(tmp_path / "r.xml", ALL_PASS))
+    items = report.open_items()
+
+    assert ("Requirement", "REQ-001 (Must)", "NO TEST: no test, test record or Vitest test references it") in items
+    assert ("Requirement", "REQ-014 (Should)", "NOT IMPLEMENTED: tests exist but no 'Implements' tag in the code") in items
+    assert not any(i[1].startswith("REQ-002") for i in items)  # OK
+    assert ("Risk", "RISK-002", "verified (REQ-002 OK)") not in items
