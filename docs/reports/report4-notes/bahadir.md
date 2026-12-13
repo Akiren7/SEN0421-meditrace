@@ -12,6 +12,7 @@ Branch `feature/PLN-17-load-security` (from `main` 03893c2 = `v0.3`), PR #38 (re
 - **WebSocket token decision** (RSK-24 follow-up): ADR-002 §5a — protocol unchanged for v1.0 (feature freeze), masking since PR #26, one-time tickets recommended for later, residual risk handed to Ege for RISK-006/007 (RISK-014 was proposed in Sprint 3 but is not in register v3.0).
 - **Final SOUP review** (`soup.md`): digests, frontend runtime packages added (react, react-dom, react-router-dom, recharts), stale row 5 corrected (psycopg *is* exercised in CI since Sprint 3), tools section with Barış's ReportLab 5.1.3 + 2 indirect packages (rows T1–T3), **advisory check of 47 packages → 0 advisories affect a pinned version**.
 - **Tests:** 426 on the branch (385 on `main` + 33 harness helper tests + 8 CLI tests): 425 passed, 1 failed = Ege's flaky ticker test (problem 9; fails on `main` too). Backend coverage 99 % (`--cov-branch`), `audit/` 100 %.
+- **ADR-002 §4 correction (release close-out, 13.12):** the sentence "rejected readings are in the hazard log" was wrong for malformed requests (422, no record; found in the review of PR #37, confirmed by TC-019). Corrected by Barış in the close-out PR `docs/release-v1.0`, agreed with me (also named in his notes). The TC-011 test "a device reading creates no audit entry" was not added before v1.0 (known limitation 8 in the release notes).
 
 ## Problems encountered and how they were handled
 | # | Problem | Impact | How it was detected (test, CI, review, analysis) | What we did | Status |
