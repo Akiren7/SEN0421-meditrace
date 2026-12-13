@@ -3,8 +3,8 @@
 | Field | Value |
 | --- | --- |
 | Document ID | MT-SDP |
-| Version | 1.2 |
-| Date | 2026-12-12 |
+| Version | 1.3 |
+| Date | 2026-12-13 |
 | Author | Barış Bağbekleyen (Project & Standards Lead) |
 | Standard | IEC 62304:2006+A1:2015 §5.1 (software development planning) |
 | Related documents | `docs/SRS.md` (MT-SRS), `docs/risk/` (risk management plan and register), `docs/test/test-plan.md` (test plan), `docs/traceability.md` (generated) |
@@ -82,32 +82,34 @@ A new feature or a changed requirement after `v0.3` needs an SRS version change,
 | [x] SRS v2.1 with the Sprint 3 decisions D-01 – D-05 | Done in this PR | `docs/SRS.md` change history |
 | [x] Escalation decision (RCM-005b) | Decided D-03 → REQ-025 | SRS v2.1, risk register §3.2 |
 
-### 2.3 R4 gate checklist and release criteria (status at 12 Dec 2026, before the release close-out)
+### 2.3 R4 gate checklist and release criteria (status at 13 Dec 2026, release close-out)
 
-Gate items of Sprint 4 (issues PLN-17 – PLN-24, created 12.12.2026; tag `v0.3` pushed on 03893c2). Each item is ticked in the release close-out PR with its evidence.
+Gate items of Sprint 4 (issues PLN-17 – PLN-24, created 12.12.2026; tag `v0.3` pushed on 03893c2). Status at the close-out PR `docs/release-v1.0` (PLN-24), after PRs #37 – #41 were merged.
 
-| Gate item (R4 plan) | Owner | Status (12.12.2026) | Evidence |
+| Gate item (R4 plan) | Owner | Status (13.12.2026) | Evidence |
 | --- | --- | --- | --- |
-| [ ] TC-018 ingestion latency, TC-004 server-side alarm latency, TC-020 full benchmark | Bahadır (PLN-17) | In progress | `docs/test/results/TC-018-*.md`, `TC-004-*.md`, `TC-020-*.md` |
-| [ ] TC-019 fault injection (1 h, 10 % malformed), TC-024 soak 8 h + restart | Ege (PLN-18) | Soak started 12.12; record after it ends (≈ 00:00) | `docs/test/results/TC-019-*.md`, `TC-024-*.md` |
-| [ ] TC-022 walkthrough, TC-023 / TC-014 laptop chart test, TC-004 browser side, demo video | Mert (PLN-19) | In progress | `docs/test/results/TC-022-*.md`, `TC-023-*.md`, `TC-004-*.md` |
-| [ ] Residual risk evaluation RISK-001 – RISK-014, risk management report | Ege (PLN-20) | In progress | `docs/risk/` |
-| [x] Compliance report PDF and system-test records in the reporter | Barış (PLN-21) | Done in this PR | `tools/trace/pdf.py`, TC-016, artifact `compliance-report` |
+| [x] TC-018 ingestion latency, TC-004 server-side alarm latency, TC-020 full benchmark | Bahadır (PLN-17) | Done, all PASS (PR #38) | `docs/test/results/TC-018-*.md`, `TC-004-server-*.md`, `TC-020-*.md` |
+| [x] TC-019 fault injection (1 h, 10 % malformed), TC-024 soak 8 h + restart | Ege (PLN-18) | Done, both PASS (PR #39, #41) | `docs/test/results/TC-019-*.md`, `TC-024-*.md` |
+| [ ] TC-022 walkthrough, TC-023 / TC-014 laptop chart test, TC-004 browser side, demo video | Mert (PLN-19) | TC-004 browser PASS, TC-014 PASS, **TC-023 FAIL** (known limitation), TC-022 sessions and demo video still open (PR #40) | `docs/test/results/TC-004-browser-*.md`, `TC-014-*.md`, `TC-023-*.md` |
+| [x] Residual risk evaluation RISK-001 – RISK-014, risk management report | Ege (PLN-20) | Done: register v4.1, report v1.1 (PR #39, #41) | `docs/risk/` |
+| [x] Compliance report PDF and system-test records in the reporter | Barış (PLN-21) | Done (PR #37) | `tools/trace/pdf.py`, TC-016, artifact `compliance-report` |
 | [x] `compliance` as a required status check of `protect-main` | Barış (repository owner) | Set on 12.12.2026, confirmed through the GitHub API | ruleset `protect-main` |
-| [ ] Security follow-ups: Docker image digests, audit hash anchor, WebSocket token decision, final SOUP | Bahadır (PLN-22) | In progress | `docs/architecture/soup.md`, ADR-002 |
-| [ ] Platform-dependent tests fixed or explained (RSK-34) | Ege, Mert (PLN-23) | In progress | PRs of PLN-23 |
-| [ ] Release notes, matrix and PDF at `v1.0`, tag and GitHub release, final submission | Barış (PLN-24) | After the merges and the TC-024 record | `docs/release-notes-v1.0.md` |
+| [x] Security follow-ups: Docker image digests, audit hash anchor, WebSocket token decision, final SOUP | Bahadır (PLN-22) | Done (PR #38); ADR-002 §4 statement on rejected readings corrected in the close-out | `docker-compose.yml`, `docs/architecture/soup.md`, ADR-002 |
+| [x] Platform-dependent tests fixed or explained (RSK-34) | Ege, Mert (PLN-23) | Done: ticker and hazard-log tests made deterministic, Testing Library timeout 5 s (PR #39, #40) | PRs #39, #40 |
+| [ ] Release notes, matrix and PDF at `v1.0`, tag and GitHub release, final submission | Barış (PLN-24) | Close-out PR open; tag after its merge | `docs/release-notes-v1.0.md` |
 
-Release criteria for `v1.0` (feature-freeze review §4) and their status before the close-out. A criterion that is not met by the release is **not** hidden: it is listed as a known limitation with the reason in the release notes.
+Release criteria for `v1.0` (feature-freeze review §4). A criterion that is not met by the release is **not** hidden: it is listed as a known limitation with the reason in the release notes.
 
-| # | Release criterion | Status (12.12.2026) | Evidence / what is missing |
-| - | ----------------- | ------------------- | -------------------------- |
-| 1 | Every Must requirement OK in the CI-generated matrix (no PARTIAL, no NO TEST) | Open | At `v0.3`: 16/18 Must OK; REQ-004 PARTIAL (needs TC-004 records), REQ-019 NO TEST (needs the TC-019 record **and** an `Implements REQ-019` tag; the tag was missing in the code, found 12.12.2026, added in PR #38) |
-| 2 | No open high-impact defect; Windows-only test failures explained or fixed | Open | PLN-23 (ticker test, two Vitest timeouts) |
-| 3 | Residual risk evaluation of RISK-001 – RISK-014 (acceptable, or ALARP with justification) | Open | PLN-20 |
-| 4 | SOUP list complete and pinned, incl. Docker image digests | Open | PLN-22; tool-only SOUP pinned in `tools/requirements.txt` (this PR) |
-| 5 | Compliance report PDF generated in CI (REQ-016 full scope) | **Met by this PR** once merged | job `compliance`, artifact `compliance-report` |
-| 6 | Tag `v1.0` on a `main` commit with green CI (`tests`, `backend-postgres`, `frontend`, `compliance`) | At the close-out | — |
+| # | Release criterion | Status (13.12.2026) | Evidence |
+| - | ----------------- | ------------------- | -------- |
+| 1 | Every Must requirement OK in the CI-generated matrix (no PARTIAL, no NO TEST) | **Met** | 18/18 Must OK on `main` d1ba942 (CI run of PR #37 merge) |
+| 2 | No open high-impact defect; Windows-only test failures explained or fixed | **Met** | PLN-23 fixes; the in-memory development-mode defect does not affect the product configuration (PostgreSQL) and is a documented limitation |
+| 3 | Residual risk evaluation of RISK-001 – RISK-014 (acceptable, or ALARP with justification) | **Met** | Register v4.1: 13 acceptable, 1 ALARP (RISK-002, justified), 0 unacceptable; risk management report v1.1 |
+| 4 | SOUP list complete and pinned, incl. Docker image digests | **Met** | `soup.md` (incl. tools T1–T3, advisory check), digests in `docker-compose.yml`, `tools/requirements.txt` |
+| 5 | Compliance report PDF generated in CI (REQ-016 full scope) | **Met** | job `compliance`, artifact `compliance-report` |
+| 6 | Tag `v1.0` on a `main` commit with green CI (`tests`, `backend-postgres`, `frontend`, `compliance`) | After the merge of the close-out PR | tag `v1.0`, GitHub release |
+
+Should / Optional requirements not verified at the release (allowed by the priority rule of SRS §3, listed in the release notes): REQ-023 FAILING (TC-023), REQ-022 PARTIAL until the TC-022 record is merged, REQ-017 (Optional) not implemented.
 
 ---
 
@@ -233,3 +235,4 @@ Software risk management (IEC 62304 §7) follows ISO 14971 and is owned by the R
 | 1.0 | 2026-11-14 | Barış Bağbekleyen | First version (PLN-02, Sprint 2). |
 | 1.1 | 2026-11-29 | Barış Bağbekleyen | R3 gate checklist (§2.2) and feature-freeze rule after `v0.3` (§2.1); compliance workflow and `(partial)` rule in the verification strategy (§8) (PLN-16). |
 | 1.2 | 2026-12-12 | Barış Bağbekleyen | R4 gate checklist and release criteria with status (§2.3); `compliance` as required status check (§6.3); tool-only SOUP `tools/requirements.txt` (§6.6); release identification with GitHub release and PDF (§6.7); test records and PDF in the verification strategy (§8); §1.3 table updated (PLN-21). |
+| 1.3 | 2026-12-13 | Barış Bağbekleyen | Release close-out (PLN-24): R4 gate checklist and release criteria with their final status (§2.3). |

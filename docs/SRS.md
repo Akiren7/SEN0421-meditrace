@@ -3,11 +3,11 @@
 | Field | Value |
 | --- | --- |
 | Document ID | MT-SRS |
-| Version | 2.2 |
-| Date | 2026-12-12 |
+| Version | 2.3 |
+| Date | 2026-12-13 |
 | Author | Barış Bağbekleyen (Project & Standards Lead) |
-| Reviewers | Team review via pull request (PLN-01 for v2.0, PLN-16 for v2.1, PLN-21 for v2.2) |
-| Status | Release baseline for `v1.0` (Sprint 4). Features frozen since tag `v0.3`: v2.2 only clarifies, no new requirement |
+| Reviewers | Team review via pull request (PLN-01 for v2.0, PLN-16 for v2.1, PLN-21 for v2.2, PLN-24 for v2.3) |
+| Status | Release baseline for `v1.0` (Sprint 4). Features frozen since tag `v0.3`: v2.2 and v2.3 only clarify, no new requirement |
 | Standards | IEC 62304:2006+A1:2015 §5.2, IEEE 29148, ISO 14971:2019 |
 
 ## Change history
@@ -18,6 +18,7 @@
 | 2.0 | 2026-11-14 | Barış Bağbekleyen | Every requirement rewritten in IEEE 29148 "shall" form with acceptance criteria, verification method, test ID and architecture components. Priorities renamed to Must / Should / Optional. REQ-002: diastolic range (20–200 mmHg) and the rule systolic > diastolic added. REQ-004: sharpened to "≥ 99 % within 3 s at 20 patients × 1 reading/s". REQ-007: acknowledgement restricted to Nurse/Doctor. REQ-016: v0 output is Markdown, PDF follows in R4. New requirements REQ-018, REQ-019, REQ-020, REQ-022, REQ-023, REQ-024; REQ-021 reserved. Requirement quality checklist added (§5). |
 | 2.1 | 2026-11-29 | Barış Bağbekleyen | Team decisions of Sprint 3 (D-01 – D-05, PLN-16). **REQ-025 new** (D-03, RCM-005b): escalation of a HIGH alarm still unacknowledged after 60 s. **D-01 (ALIGN with NEWS2):** default HR critical low 40 → 41 (alarms at ≤ 40) and systolic non-critical low 90 → 91 (alarms at ≤ 90); §2.4 and REQ-015 acceptance criteria updated. **REQ-007:** alarm life cycle of D-02 added to the acceptance criteria (409 for a non-active alarm). **REQ-009:** acceptance criteria now name the device endpoint `POST /readings` and `POST /auth/login` as the endpoints without a user token (D-05). **REQ-011:** hash chain added as a design note only (requirement unchanged). **REQ-006:** acceptance criterion (1) now asks for the names of the changed vitals in the audit entry, not the old/new values — v2.0 contradicted the data-contract rule "audit details never contain values" (found while writing v2.1). Related risks: RISK-011 – RISK-013 (risks created by Sprint 3 controls, ISO 14971 §7.5) linked to REQ-004, REQ-007, REQ-008 and REQ-025. Assumption D-05 added to §1.3. Data contract §2.5: `escalated`, `escalated_at`, `PatientSummary`, `AuditEntry`. No ID renumbered. |
 | 2.2 | 2026-12-12 | Barış Bağbekleyen | Clarifications found in Sprint 4 (PLN-21), **no new requirement, no changed limit**. **REQ-011:** clarification row — device readings (`POST /readings`, 1 Hz per device) are not audited one by one; the row states which readings are stored, which create a hazard event and that a malformed request (422) leaves no record (ADR-002, closes the open point "to be confirmed in the SRS"). **REQ-016:** acceptance criteria (4)–(6) — system and manual tests are counted from their test records `docs/test/results/TC-xxx-*.md`, and the compliance report PDF (planned since v2.0 for R4) is generated in CI. Related risks: RISK-014 (token in the WebSocket URL, risk register v4.0) linked to REQ-009 and REQ-011. §4 commands updated; §5.5 records the Sprint 4 clarifications and the open audit-volume decision (RSK-35). No ID renumbered. |
+| 2.3 | 2026-12-13 | Barış Bağbekleyen | Release close-out (PLN-24), **no requirement changed**. §5.5: decision on the audit volume of the ward refresh (RSK-35) recorded — unchanged for `v1.0`; status of the TC-011 gap "a device reading creates no audit entry" (not added for `v1.0`, known limitation in the release notes). |
 
 > **Educational project.** MediTrace uses simulated data only. Threshold values in this document are educational defaults and are not clinical advice.
 
@@ -544,6 +545,6 @@ Features are frozen since `v0.3` (SDP §2.1). v2.2 therefore changes no statemen
 | REQ-009, REQ-011 related risks | RISK-014 linked | New in risk register v4.0 (PLN-20); without the link the generated matrix shows RISK-014 as "no requirement linked" |
 | REQ-016 inputs | System and manual tests count through their test records (`docs/test/results`) | They produce no JUnit file; without a defined input their result could only be claimed, not traced (RCM-010) |
 | REQ-016 PDF | Content of the compliance report PDF named in criterion (6) | v2.0 – v2.1 said only "PDF follows in R4"; release criterion 5 needs a checkable definition |
-| Audit volume of the ward refresh (RSK-35) | **Open:** `GET /patients` every 5 s is audited per call (≈ 720 entries per hour per dashboard). The requirement is met as written; whether to audit list reads per session instead is a team decision for the release close-out | A change would alter what REQ-011 audits, so it is not made without the team (SDP §2.1) |
+| Audit volume of the ward refresh (RSK-35) **Decided for `v1.0` (close-out, 13.12.2026): unchanged.** `GET /patients` every 5 s stays audited per call (≈ 720 entries per hour per dashboard). The requirement is met as written; auditing list reads once per session is a candidate change for a later version (release notes, known limitation) | A change would alter what REQ-011 audits, so it is not made without the team (SDP §2.1) |
 
-Quality check of v2.2 against §5.1: the clarifications make REQ-011 and REQ-016 **unambiguous** and **verifiable** without changing their scope. TC-016 checks the records and the PDF. TC-011 checks every audited action but has no test yet that a device reading creates **no** audit entry; this gap is handed to the TC-011 owner (Bahadır) instead of being claimed as verified.
+Quality check of v2.2 against §5.1: the clarifications make REQ-011 and REQ-016 **unambiguous** and **verifiable** without changing their scope. TC-016 checks the records and the PDF. TC-011 checks every audited action but has no test that a device reading creates **no** audit entry. The gap was handed to the TC-011 owner (Bahadır); the test was not added before `v1.0`, so it is listed as a known limitation in `docs/release-notes-v1.0.md` instead of being claimed as verified.
