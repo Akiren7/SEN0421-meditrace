@@ -25,7 +25,7 @@ MediTrace v1.0 is a secondary central monitor for a general ward. It collects si
 | SOUP list | `docs/architecture/soup.md` (47 packages checked against the GitHub Advisory Database: 0 advisories affect a pinned version) |
 | Requirements | `docs/SRS.md` v2.3 (25 IDs: 18 Must, 5 Should, 1 Optional, 1 reserved) |
 | Plan | `docs/SDP.md` v1.3 |
-| Risk file | `docs/risk/risk-management-plan.md`, `risk-register.md` v4.1, `risk-management-report.md` v1.1 |
+| Risk file | `docs/risk/risk-management-plan.md`, `risk-register.md` v4.2, `risk-management-report.md` v1.2 |
 | Traceability | `docs/traceability.md` (generated) and the compliance report PDF (CI artifact `compliance-report`, attached to the GitHub release) |
 
 Components: ARC-001 Device Simulator, ARC-002 Ingestion & Validation, ARC-003 Alarm Engine, ARC-004 Hazard Log, ARC-005 Auth & RBAC, ARC-006 Audit Log, ARC-007 Encrypted Data Layer, ARC-008 Monitoring Dashboard, ARC-009 Compliance Reporter.
@@ -53,7 +53,7 @@ System and manual test records (`docs/test/results/`):
 
 ## 3. Residual risk
 
-14 risks. Before control 2 unacceptable and 12 ALARP; after control **13 acceptable, 1 ALARP (RISK-002, accepted with justification), 0 unacceptable**. The overall residual risk is acceptable for the intended use as a secondary monitor (risk management report v1.1, §3 and §7).
+14 risks. Before control 2 unacceptable and 12 ALARP; after control **13 acceptable, 1 ALARP (RISK-002, accepted with justification), 0 unacceptable**. The overall residual risk is acceptable for the intended use as a secondary monitor (risk management report v1.2, §3 and §7).
 
 ## 4. Known residual anomalies and limitations (IEC 62304 §5.8.2, §5.8.3)
 
@@ -115,7 +115,7 @@ v1.0 has no persistent installation, so no anchor is part of this release docume
 | --- | --- | --- |
 | 5.8.1 Software verification complete | Yes | §2; CI on `main` |
 | 5.8.2 Known residual anomalies documented | Yes | §4 |
-| 5.8.3 Known residual anomalies evaluated | Yes | §4 "Why acceptable"; risk management report v1.1 |
+| 5.8.3 Known residual anomalies evaluated | Yes | §4 "Why acceptable"; risk management report v1.2 |
 | 5.8.4 Released version documented | Yes | §1, tag `v1.0` |
 | 5.8.5 How the release was created | Yes | Merge commit on protected `main`, required checks green, tag `v1.0`, GitHub release with the PDF from CI |
 | 5.8.6 Activities and tasks complete | Yes | SDP v1.3 §2.3 |

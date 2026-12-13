@@ -91,7 +91,7 @@ Gate items of Sprint 4 (issues PLN-17 – PLN-24, created 12.12.2026; tag `v0.3`
 | [x] TC-018 ingestion latency, TC-004 server-side alarm latency, TC-020 full benchmark | Bahadır (PLN-17) | Done, all PASS (PR #38) | `docs/test/results/TC-018-*.md`, `TC-004-server-*.md`, `TC-020-*.md` |
 | [x] TC-019 fault injection (1 h, 10 % malformed), TC-024 soak 8 h + restart | Ege (PLN-18) | Done, both PASS (PR #39, #41) | `docs/test/results/TC-019-*.md`, `TC-024-*.md` |
 | [ ] TC-022 walkthrough, TC-023 / TC-014 laptop chart test, TC-004 browser side, demo video | Mert (PLN-19) | TC-004 browser PASS, TC-014 PASS, **TC-023 FAIL** (known limitation); **TC-022 walkthrough not run** (team decision 13.12.2026, known limitation); demo video recorded after the merges (Barış) (PR #40) | `docs/test/results/TC-004-browser-*.md`, `TC-014-*.md`, `TC-023-*.md` |
-| [x] Residual risk evaluation RISK-001 – RISK-014, risk management report | Ege (PLN-20) | Done: register v4.1, report v1.1 (PR #39, #41) | `docs/risk/` |
+| [x] Residual risk evaluation RISK-001 – RISK-014, risk management report | Ege (PLN-20) | Done: register v4.2, report v1.2 (PR #39, #41, #43) | `docs/risk/` |
 | [x] Compliance report PDF and system-test records in the reporter | Barış (PLN-21) | Done (PR #37) | `tools/trace/pdf.py`, TC-016, artifact `compliance-report` |
 | [x] `compliance` as a required status check of `protect-main` | Barış (repository owner) | Set on 12.12.2026, confirmed through the GitHub API | ruleset `protect-main` |
 | [x] Security follow-ups: Docker image digests, audit hash anchor, WebSocket token decision, final SOUP | Bahadır (PLN-22) | Done (PR #38); ADR-002 §4 statement on rejected readings corrected in the close-out | `docker-compose.yml`, `docs/architecture/soup.md`, ADR-002 |
@@ -104,7 +104,7 @@ Release criteria for `v1.0` (feature-freeze review §4). A criterion that is not
 | - | ----------------- | ------------------- | -------- |
 | 1 | Every Must requirement OK in the CI-generated matrix (no PARTIAL, no NO TEST) | **Met** | 18/18 Must OK on `main` d1ba942 (CI run of PR #37 merge) |
 | 2 | No open high-impact defect; Windows-only test failures explained or fixed | **Met** | PLN-23 fixes; the in-memory development-mode defect does not affect the product configuration (PostgreSQL) and is a documented limitation |
-| 3 | Residual risk evaluation of RISK-001 – RISK-014 (acceptable, or ALARP with justification) | **Met** | Register v4.1: 13 acceptable, 1 ALARP (RISK-002, justified), 0 unacceptable; risk management report v1.1 |
+| 3 | Residual risk evaluation of RISK-001 – RISK-014 (acceptable, or ALARP with justification) | **Met** | Register v4.2: 13 acceptable, 1 ALARP (RISK-002, justified), 0 unacceptable; risk management report v1.2 |
 | 4 | SOUP list complete and pinned, incl. Docker image digests | **Met** | `soup.md` (incl. tools T1–T3, advisory check), digests in `docker-compose.yml`, `tools/requirements.txt` |
 | 5 | Compliance report PDF generated in CI (REQ-016 full scope) | **Met** | job `compliance`, artifact `compliance-report` |
 | 6 | Tag `v1.0` on a `main` commit with green CI (`tests`, `backend-postgres`, `frontend`, `compliance`) | After the merge of the close-out PR | tag `v1.0`, GitHub release |
