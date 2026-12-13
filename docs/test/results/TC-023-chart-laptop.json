@@ -1,0 +1,86 @@
+{
+  "tc": "TC-023 / TC-014",
+  "base": "http://localhost:4173",
+  "patient": "SIM-P900",
+  "seeded": {
+    "patient_id": "SIM-P900",
+    "device_id": "SIM-DEV-900",
+    "readings_sent": 87000,
+    "errors": 0,
+    "first_timestamp": "2026-12-11T16:46:50+00:00",
+    "last_timestamp": "2026-12-12T16:56:49+00:00",
+    "interval_s": 1,
+    "seed_duration_s": 730.7
+  },
+  "browser": "Microsoft Edge (Chromium), Playwright playwright-core 1.66.0, headed, 1366×768",
+  "runs": [
+    {
+      "run": 1,
+      "clicked_at": "2026-12-12T17:09:10.835Z",
+      "measure_ms": 1839,
+      "shown_ms": 1839,
+      "wall_click_to_stats_ms": 1901,
+      "in_window_shown": 85658,
+      "expected_in_window_min": 85657,
+      "expected_in_window_max": 85659,
+      "window_ok": true,
+      "plotted_points_per_vital": 1000,
+      "pass_2s": true
+    },
+    {
+      "run": 2,
+      "clicked_at": "2026-12-12T17:09:14.402Z",
+      "measure_ms": 2209,
+      "shown_ms": 2209,
+      "wall_click_to_stats_ms": 2357,
+      "in_window_shown": 85654,
+      "expected_in_window_min": 85653,
+      "expected_in_window_max": 85655,
+      "window_ok": true,
+      "plotted_points_per_vital": 1000,
+      "pass_2s": false
+    },
+    {
+      "run": 3,
+      "clicked_at": "2026-12-12T17:09:18.317Z",
+      "measure_ms": 2070,
+      "shown_ms": 2070,
+      "wall_click_to_stats_ms": 2351,
+      "in_window_shown": 85651,
+      "expected_in_window_min": 85649,
+      "expected_in_window_max": 85651,
+      "window_ok": true,
+      "plotted_points_per_vital": 1000,
+      "pass_2s": false
+    },
+    {
+      "run": 4,
+      "clicked_at": "2026-12-12T17:09:22.205Z",
+      "measure_ms": 2003,
+      "shown_ms": 2003,
+      "wall_click_to_stats_ms": 2530,
+      "in_window_shown": 85646,
+      "expected_in_window_min": 85645,
+      "expected_in_window_max": 85647,
+      "window_ok": true,
+      "plotted_points_per_vital": 1000,
+      "pass_2s": false
+    },
+    {
+      "run": 5,
+      "clicked_at": "2026-12-12T17:09:27.150Z",
+      "measure_ms": 2334,
+      "shown_ms": 2334,
+      "wall_click_to_stats_ms": 2382,
+      "in_window_shown": 85642,
+      "expected_in_window_min": 85640,
+      "expected_in_window_max": 85642,
+      "window_ok": true,
+      "plotted_points_per_vital": 1000,
+      "pass_2s": false
+    }
+  ],
+  "max_measure_ms": 2334,
+  "all_pass_2s": false,
+  "all_window_ok": true
+}

@@ -1,0 +1,1 @@
+{ "name": "meditrace-demo-tools", "private": true, "type": "module", "description": "Playwright measurement scripts for TC-004 (browser), TC-023/TC-014 and the demo (not part of the product).", "devDependencies": { "playwright-core": "1.66.0" } }
