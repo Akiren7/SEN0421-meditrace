@@ -1,19 +1,21 @@
 # MediTrace — Traceability matrix
 
-> **Generated file — do not edit by hand.** Produced by the Compliance Reporter v1 (ARC-009, REQ-016) with `python -m tools.trace.trace`. Sources: `docs/SRS.md`, `# Implements REQ-xxx` tags, `TC-xxx / REQ-xxx` test tags, the pytest and Vitest JUnit results and the risk register.
+> **Generated file — do not edit by hand.** Produced by the Compliance Reporter v1 (ARC-009, REQ-016) with `python -m tools.trace.trace`. Sources: `docs/SRS.md`, `# Implements REQ-xxx` tags, `TC-xxx / REQ-xxx` test tags, the pytest and Vitest JUnit results, the system/manual test records and the risk register.
 
-- Generated: 2026-11-29 13:07:59 UTC
-- Source commit: `2a3a043`
+- Generated: 2026-12-13 11:15:58 UTC
+- Source commit: `d1ba942`
 - pytest results: `report.xml`
 - Vitest results: `frontend/vitest-report.xml`
+- Test records: `docs/test/results`
 
 ## Summary
 
-- 16/18 Must requirements fully verified, 1 partially
-- 24 requirements evaluated (OK: 17, PARTIAL: 4, NO TEST: 3)
-- 9/13 risks have all their control requirements fully verified
-- pytest results from report.xml: 385 passed, 0 failed, 0 skipped
+- 18/18 Must requirements fully verified, 0 partially
+- 24 requirements evaluated (OK: 21, PARTIAL: 1, FAILING: 1, NO TEST: 1)
+- 13/14 risks have all their control requirements fully verified
+- pytest results from report.xml: 449 passed, 0 failed, 0 skipped
 - Vitest results from frontend/vitest-report.xml: 55 passed, 0 failed, 0 skipped
+- System/manual test records in docs/test/results: 8 (7 PASS, 1 FAIL)
 
 ## Matrix
 
@@ -22,26 +24,26 @@
 | REQ-001 | Must | – | `backend/app/ingestion/router.py`<br>`simulator/simulator.py` | TC-001 ×17 (17 passed) | OK |
 | REQ-002 | Must | RISK-002 | `backend/app/alarm/engine.py`<br>`backend/app/alarm/service.py`<br>`backend/app/ingestion/router.py`<br>`backend/app/ingestion/validation.py` | TC-002 ×13, TC-015 ×2 (15 passed) | OK |
 | REQ-003 | Must | RISK-001 | `backend/app/alarm/engine.py`<br>`backend/app/alarm/lifecycle.py`<br>`backend/app/alarm/service.py` | TC-003 ×16, TC-015 ×1 (17 passed) | OK |
-| REQ-004 | Must | RISK-003, RISK-013 | `backend/app/alarm/router.py`<br>`frontend/src/api/ws.ts`<br>`frontend/src/components/ConnectionBanner.tsx`<br>`frontend/src/state/DashboardProvider.tsx` | TC-004 ×3 (3 passed, 3 partial, 1 frontend) | **PARTIAL** |
+| REQ-004 | Must | RISK-003, RISK-013 | `backend/app/alarm/router.py`<br>`frontend/src/api/ws.ts`<br>`frontend/src/components/ConnectionBanner.tsx`<br>`frontend/src/state/DashboardProvider.tsx` | TC-004 ×5 (5 passed, 4 partial, 1 frontend, 2 system records) | OK |
 | REQ-005 | Must | RISK-003 | `backend/app/alarm/engine.py`<br>`backend/app/alarm/lifecycle.py`<br>`backend/app/alarm/router.py`<br>`backend/app/alarm/service.py`<br>`frontend/src/components/HighAlarmBanner.tsx`<br>`frontend/src/lib/alarms.ts` | TC-005 ×8 (8 passed, 4 partial, 4 frontend) | OK |
 | REQ-006 | Must | RISK-004 | `backend/app/alarm/router.py`<br>`frontend/src/components/ThresholdsPanel.tsx` | TC-006 ×7 (7 passed, 2 partial, 2 frontend) | OK |
 | REQ-007 | Must | RISK-005, RISK-013 | `backend/app/alarm/lifecycle.py`<br>`backend/app/alarm/router.py`<br>`backend/app/alarm/service.py`<br>`backend/app/storage/alarm_store.py`<br>`frontend/src/components/AckControl.tsx`<br>`frontend/src/lib/alarms.ts`<br>`frontend/src/state/DashboardProvider.tsx` | TC-003 ×1, TC-007 ×21 (22 passed, 6 partial, 6 frontend) | OK |
 | REQ-008 | Must | RISK-006, RISK-012 | `backend/app/auth/passwords.py`<br>`backend/app/auth/router.py`<br>`backend/app/auth/service.py`<br>`backend/app/auth/tokens.py`<br>`backend/app/config.py`<br>`backend/app/storage/repository.py` | TC-008 ×19 (19 passed, 1 partial, 1 frontend) | OK |
-| REQ-009 | Must | RISK-006 | `backend/app/auth/deps.py`<br>`backend/app/auth/tokens.py`<br>`backend/app/ingestion/router.py`<br>`frontend/src/state/DashboardProvider.tsx` | TC-001 ×1, TC-009 ×21 (22 passed) | OK |
+| REQ-009 | Must | RISK-006, RISK-014 | `backend/app/auth/deps.py`<br>`backend/app/auth/tokens.py`<br>`backend/app/ingestion/router.py`<br>`frontend/src/state/DashboardProvider.tsx` | TC-001 ×1, TC-009 ×21 (22 passed) | OK |
 | REQ-010 | Must | RISK-007 | `backend/app/ingestion/router.py`<br>`backend/app/storage/alarm_store.py`<br>`backend/app/storage/crypto.py`<br>`backend/app/storage/repository.py` | TC-010 ×18 (18 passed, 1 partial) | OK |
-| REQ-011 | Must | RISK-007 | `backend/app/audit/log.py`<br>`backend/app/audit/router.py`<br>`backend/app/ingestion/router.py`<br>`backend/app/storage/repository.py` | TC-011 ×16, TC-012 ×1 (17 passed) | OK |
+| REQ-011 | Must | RISK-007, RISK-014 | `backend/app/audit/log.py`<br>`backend/app/audit/router.py`<br>`backend/app/audit/verify.py`<br>`backend/app/ingestion/router.py`<br>`backend/app/storage/repository.py` | TC-011 ×21, TC-012 ×1 (22 passed) | OK |
 | REQ-012 | Must | RISK-001, RISK-002, RISK-003, RISK-004, RISK-005, RISK-006, RISK-007, RISK-008, RISK-009, RISK-010 | `backend/app/alarm/service.py`<br>`backend/app/auth/router.py`<br>`backend/app/hazard/log.py`<br>`backend/app/hazard/router.py` | TC-012 ×7 (7 passed) | OK |
 | REQ-013 | Must | RISK-008 | `backend/app/ingestion/router.py`<br>`backend/app/ingestion/validation.py`<br>`backend/app/storage/repository.py` | TC-001 ×1, TC-009 ×2, TC-013 ×7 (10 passed) | OK |
-| REQ-014 | Should | – | `backend/app/ingestion/router.py`<br>`frontend/src/components/VitalChart.tsx`<br>`frontend/src/lib/chart.ts` | TC-014 ×3 (3 passed, 3 partial, 3 frontend) | **PARTIAL** |
+| REQ-014 | Should | – | `backend/app/ingestion/router.py`<br>`frontend/src/components/VitalChart.tsx`<br>`frontend/src/lib/chart.ts` | TC-014 ×4 (4 passed, 3 partial, 3 frontend, 1 system record) | OK |
 | REQ-015 | Must | RISK-005, RISK-009 | `backend/app/alarm/engine.py`<br>`backend/app/alarm/lifecycle.py`<br>`backend/app/alarm/service.py` | TC-006 ×1, TC-015 ×24 (25 passed) | OK |
-| REQ-016 | Must | RISK-010 | `tools/trace/trace.py` | TC-016 ×20 (20 passed) | OK |
+| REQ-016 | Must | RISK-010 | `tools/trace/pdf.py`<br>`tools/trace/trace.py` | TC-016 ×30 (30 passed) | OK |
 | REQ-017 | Optional | – | – | – | **NO TEST** |
-| REQ-018 | Should | RISK-003 | – | – | **NO TEST** |
-| REQ-019 | Must | RISK-002 | – | – | **NO TEST** |
-| REQ-020 | Should | RISK-003 | `backend/app/storage/crypto.py` | TC-020 ×1 (1 passed) | OK |
+| REQ-018 | Should | RISK-003 | `backend/app/ingestion/router.py` | TC-018 ×1 (1 passed, 1 system record) | OK |
+| REQ-019 | Must | RISK-002 | `backend/app/ingestion/router.py` | TC-019 ×1 (1 passed, 1 system record) | OK |
+| REQ-020 | Should | RISK-003 | `backend/app/storage/crypto.py` | TC-020 ×2 (2 passed, 1 system record) | OK |
 | REQ-022 | Should | RISK-005 | `frontend/src/components/AckControl.tsx`<br>`frontend/src/components/HighAlarmBanner.tsx`<br>`frontend/src/state/DashboardProvider.tsx` | TC-022 ×3 (3 passed, 3 partial, 3 frontend) | **PARTIAL** |
-| REQ-023 | Should | – | `frontend/src/lib/chart.ts`<br>`frontend/src/lib/downsample.ts` | TC-023 ×2 (2 passed, 2 partial, 2 frontend) | **PARTIAL** |
-| REQ-024 | Must | RISK-001, RISK-005 | `backend/app/alarm/engine.py`<br>`backend/app/alarm/lifecycle.py`<br>`backend/app/alarm/service.py`<br>`backend/app/storage/alarm_store.py` | TC-003 ×1, TC-024 ×6 (7 passed, 6 partial) | OK |
+| REQ-023 | Should | – | `frontend/src/lib/chart.ts`<br>`frontend/src/lib/downsample.ts` | TC-023 ×3 (2 passed, 1 failed, 2 partial, 2 frontend, 1 system record) | **FAILING** |
+| REQ-024 | Must | RISK-001, RISK-005 | `backend/app/alarm/engine.py`<br>`backend/app/alarm/lifecycle.py`<br>`backend/app/alarm/service.py`<br>`backend/app/storage/alarm_store.py` | TC-003 ×1, TC-024 ×7 (8 passed, 6 partial, 1 system record) | OK |
 | REQ-025 | Must | RISK-005, RISK-011, RISK-012 | `backend/app/alarm/lifecycle.py`<br>`backend/app/alarm/router.py`<br>`backend/app/alarm/service.py`<br>`frontend/src/components/EscalatedMark.tsx`<br>`frontend/src/components/HighAlarmBanner.tsx` | TC-007 ×1, TC-025 ×9 (10 passed, 1 partial, 1 frontend) | OK |
 
 Reserved IDs (not evaluated): REQ-021.
@@ -53,8 +55,8 @@ Shows for every risk whether the requirements that implement its control measure
 | Risk | Requirements (status) | Verdict |
 | --- | --- | --- |
 | RISK-001 | REQ-003 OK, REQ-012 OK, REQ-024 OK | verified |
-| RISK-002 | REQ-002 OK, REQ-012 OK, REQ-019 NO TEST | **partially verified** |
-| RISK-003 | REQ-004 PARTIAL, REQ-005 OK, REQ-012 OK, REQ-018 NO TEST, REQ-020 OK | **partially verified** |
+| RISK-002 | REQ-002 OK, REQ-012 OK, REQ-019 OK | verified |
+| RISK-003 | REQ-004 OK, REQ-005 OK, REQ-012 OK, REQ-018 OK, REQ-020 OK | verified |
 | RISK-004 | REQ-006 OK, REQ-012 OK | verified |
 | RISK-005 | REQ-007 OK, REQ-012 OK, REQ-015 OK, REQ-022 PARTIAL, REQ-024 OK, REQ-025 OK | **partially verified** |
 | RISK-006 | REQ-008 OK, REQ-009 OK, REQ-012 OK | verified |
@@ -64,7 +66,8 @@ Shows for every risk whether the requirements that implement its control measure
 | RISK-010 | REQ-012 OK, REQ-016 OK | verified |
 | RISK-011 | REQ-025 OK | verified |
 | RISK-012 | REQ-008 OK, REQ-025 OK | verified |
-| RISK-013 | REQ-004 PARTIAL, REQ-007 OK | **partially verified** |
+| RISK-013 | REQ-004 OK, REQ-007 OK | verified |
+| RISK-014 | REQ-009 OK, REQ-011 OK | verified |
 
 ## Status legend
 
@@ -77,6 +80,21 @@ Shows for every risk whether the requirements that implement its control measure
 | NO TEST | No test references the requirement |
 | NOT IMPLEMENTED | Tests exist but no `Implements REQ-xxx` tag in the code |
 | NO RESULT | Tests exist but no passing result is available (not run, skipped or missing from the JUnit file) — RCM-010 |
+
+A system or manual test record (`docs/test/results/TC-*.md`) counts like one test: `result: PASS` like a passing non-partial test, `result: FAIL` like a failing test.
+
+## System and manual test records
+
+| Record | TC | Requirements | Level | Result | Date | Commit | Executed by |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `docs/test/results/TC-004-browser-alarm-latency.md` | TC-004 | REQ-004 | system | PASS | 2026-12-12 | `03893c2` | Mert Eser |
+| `docs/test/results/TC-004-server-alarm-latency.md` | TC-004 | REQ-004 | system | PASS (partial) | 2026-12-12 | `03893c2` | Bahadır Duran |
+| `docs/test/results/TC-014-chart-window.md` | TC-014 | REQ-014 | system | PASS | 2026-12-12 | `03893c2` | Mert Eser |
+| `docs/test/results/TC-018-ingestion-latency.md` | TC-018 | REQ-018 | system | PASS | 2026-12-12 | `03893c2` | Bahadır Duran |
+| `docs/test/results/TC-019-fault-injection.md` | TC-019 | REQ-019 | system | PASS | 2026-12-12 | `598e703` | Ege Arıcan |
+| `docs/test/results/TC-020-encryption-benchmark.md` | TC-020 | REQ-020 | system | PASS | 2026-12-12 | `03893c2` | Bahadır Duran |
+| `docs/test/results/TC-023-chart-laptop.md` | TC-023 | REQ-023 | system | **FAIL** | 2026-12-12 | `03893c2` | Mert Eser |
+| `docs/test/results/TC-024-soak-restart.md` | TC-024 | REQ-024 | system | PASS | 2026-12-12 | `04ce937` | Ege Arıcan |
 
 ## Tagged tests
 
@@ -214,6 +232,11 @@ Shows for every risk whether the requirements that implement its control measure
 | `tests/test_audit.py::test_update_and_delete_on_audit_log_are_rejected_by_the_database` | TC-011 / REQ-011 | passed |
 | `tests/test_audit.py::test_verify_chain_finds_a_deleted_entry` | TC-011 / REQ-011 | passed |
 | `tests/test_audit.py::test_verify_chain_finds_an_entry_edited_with_triggers_dropped` | TC-011 / REQ-011 | passed |
+| `tests/test_audit.py::test_verify_cli_detects_a_rewritten_chain_with_the_anchor` | TC-011 / REQ-011 | passed |
+| `tests/test_audit.py::test_verify_cli_prints_the_chain_head_as_anchor` | TC-011 / REQ-011 | passed |
+| `tests/test_audit.py::test_verify_cli_reports_an_unknown_anchor_and_a_missing_table` | TC-011 / REQ-011 | passed |
+| `tests/test_audit.py::test_verify_cli_reports_usage_and_configuration_errors` | TC-011 / REQ-011 | passed |
+| `tests/test_audit.py::test_verify_cli_text_output_for_an_empty_log_and_a_broken_chain` | TC-011 / REQ-011 | passed |
 | `tests/test_auth.py::test_account_unlocks_after_15_minutes` | TC-008 / REQ-008 | passed |
 | `tests/test_auth.py::test_after_the_lock_the_counter_starts_again` | TC-008 / REQ-008 | passed |
 | `tests/test_auth.py::test_attempts_while_locked_do_not_extend_the_lock` | TC-008 / REQ-008 | passed |
@@ -303,21 +326,31 @@ Shows for every risk whether the requirements that implement its control measure
 | `tests/test_storage.py::test_tampered_ciphertext_raises` | TC-010 / REQ-010 | passed |
 | `tests/test_storage.py::test_utc_timestamps_survive_storage` | TC-001 / REQ-001 | passed |
 | `tests/test_storage.py::test_wrong_key_cannot_decrypt` | TC-010 / REQ-010 | passed |
+| `tests/test_trace.py::test_activity_summary_checks_that_evidence_exists` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_cli_exits_zero_even_when_srs_is_missing` | TC-016 / REQ-016 | passed |
+| `tests/test_trace.py::test_cli_writes_compliance_pdf` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_fail_on_failing_exit_codes` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_fail_on_failing_rejects_missing_inputs` | TC-016 / REQ-016 | passed |
+| `tests/test_trace.py::test_fail_record_makes_requirement_failing` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_failing_partial_test_makes_requirement_failing` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_failing_test_in_junit_makes_requirement_failing` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_frontend_vitest_names_count_as_tests` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_generation_time_is_utc` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_implements_tags_are_collected_per_requirement` | TC-016 / REQ-016 | passed |
+| `tests/test_trace.py::test_malformed_record_exits_2_in_strict_mode_with_file_name` | TC-016 / REQ-016 | passed |
+| `tests/test_trace.py::test_malformed_record_is_rejected_with_reason` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_markdown_output_and_cli_exit_code` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_must_requirement_without_test_is_no_test` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_no_junit_or_skipped_test_is_never_reported_ok` | TC-016 / REQ-016 | passed |
+| `tests/test_trace.py::test_open_items_list_every_requirement_that_is_not_ok` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_parametrized_cases_are_merged_and_any_failure_wins` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_partial_only_requirement_is_partial_never_ok` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_partial_plus_full_passing_test_is_ok` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_partial_tag_is_parsed_from_docstring` | TC-016 / REQ-016 | passed |
+| `tests/test_trace.py::test_pass_record_turns_partial_into_ok` | TC-016 / REQ-016 | passed |
+| `tests/test_trace.py::test_pdf_without_reportlab_fails_only_in_strict_mode` | TC-016 / REQ-016 | passed |
+| `tests/test_trace.py::test_record_for_unknown_requirement_is_reported` | TC-016 / REQ-016 | passed |
+| `tests/test_trace.py::test_record_front_matter_variants_are_accepted` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_risk_chain_shows_verification_per_risk` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_srs_ids_priorities_and_risks_are_parsed` | TC-016 / REQ-016 | passed |
 | `tests/test_trace.py::test_tags_are_read_from_test_docstrings_untagged_ignored` | TC-016 / REQ-016 | passed |

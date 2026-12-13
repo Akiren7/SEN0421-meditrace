@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | **Accepted** (Sprint 3, 28.11.2026; section 5 added after review on 28.11.2026; hash anchor (§4) and the v1.0 decision on the WebSocket token (§5) added in Sprint 4, 12.12.2026, PLN-22) |
+| Status | **Accepted** (Sprint 3, 28.11.2026; section 5 added after review on 28.11.2026; hash anchor (§4) and the v1.0 decision on the WebSocket token (§5) added in Sprint 4, 12.12.2026, PLN-22; §4 statement on rejected readings corrected in the release close-out, 13.12.2026, agreed with the author) |
 | Decided by | Bahadır Duran (Backend & Security Developer); team decision D-05; reviewed in the PLN-10 pull request (reviewer: Ege Arıcan) |
 | Issues | PLN-10; closes the remaining part of PLN-08 (#8, `pytest-cov` pin, RSK-18); token masking PR #26; Sprint 4: PLN-22 (#34) |
 | Requirements / risks | REQ-008 (login, lockout), REQ-009 (roles), REQ-011 (audit log), REQ-012 (`AUTH_FAILURE` hazard events), REQ-013 (Admin-only pairing) · RISK-006 (unauthorised access), RISK-007 (health-data leak) |
@@ -43,7 +43,7 @@ Until Sprint 2 every endpoint was open. REQ-008/009/011 require logins, the role
 
 - Fields of the AuditEntry contract plus `prev_hash`, `entry_hash`. `actor` is the username (`anonymous` without a valid token), `role` may be null.
 - **What is audited:** every read or change of patient data, pairings, thresholds and alarms (`readings.read`, `patients.list`, `device.pair`, `thresholds.update`, `alarm.ack`, …), every login (`auth.login` OK / FAILED / DENIED while locked), every 401/403 (`access.denied`), reading the audit log itself (`audit.read`) and decryption failures (`data.decrypt`, FAILED).
-- **Not audited one by one: device readings** (`POST /readings`, 20 patients × 1 Hz ≈ 1.7 million entries per day). The `readings` row itself records device, patient, measurement time and receive time, and rejected readings are in the hazard log. To be confirmed in the SRS v2.1 wording of REQ-011.
+- **Not audited one by one: device readings** (`POST /readings`, 20 patients × 1 Hz ≈ 1.7 million entries per day). What remains of a reading depends on its kind (corrected 13.12.2026, see SRS v2.2 REQ-011): a plausible reading is stored with device, patient, measurement time and receive time; an out-of-range reading is stored with `valid = false` and creates an `IMPLAUSIBLE_VALUE` hazard event; a reading of an unpaired device gets 422 and creates an `UNPAIRED_DEVICE` hazard event; a malformed request (invalid JSON, missing field, wrong type) gets 422 and leaves **no** record (TC-019: 4 500 malformed requests, 0 hazard events for them). The earlier sentence "rejected readings are in the hazard log" was wrong for malformed requests. Confirmed in the SRS v2.2 wording of REQ-011.
 - **Own session per entry**, committed at once, so a request that fails afterwards is still audited.
 - **Two layers of append-only protection:**
   1. **Database triggers** created with the table: SQLite `BEFORE UPDATE/DELETE … RAISE(ABORT, 'audit_log is append-only')`; PostgreSQL a trigger function that raises an exception, for `UPDATE OR DELETE` (row trigger) and `TRUNCATE` (statement trigger, because `TRUNCATE` bypasses row triggers).

@@ -23,7 +23,7 @@ The work was prepared with Claude Code on my own Windows laptop. All numbers bel
 | 7 | TC-022 needs the other three members for about 10 minutes each, on the evening of the deadline. | REQ-022 stays PARTIAL until the sessions are done. | Planning. | Form, tasks and alarm trigger prepared so a session takes ≈ 10 min. Sessions to be done after the merges, then the record is added. | Open |
 
 ## Time spent
-- Approx. real hours this sprint: <leave empty — filled at the close-out>
+- Approx. real hours this sprint: recorded in the final report (hours table of the team).
 
 ## Lessons learned (2–4 sentences, for the final report)
 Measuring on the real stack showed a problem that the unit tests could not: the 24-h chart is correct (TC-014) but too slow on a laptop once all 86 400 readings are loaded (TC-023). Using the dashboard's own Performance API marks made the browser measurements repeatable and comparable with what a user sees on screen. Writing down every deviation (same machine, SQLite instead of PostgreSQL, other Python/Node versions) made the results honest even where the setup was not ideal.

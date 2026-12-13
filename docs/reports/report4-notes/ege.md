@@ -45,7 +45,7 @@
 | 16 | After the team decided on 13.12 not to run the TC-022 walkthrough (the SRS asks for 5 independent users, who could not be found), the risk register still named the walkthrough as evidence for RISK-005. | The register cited evidence that does not exist | Barış's review of the release documents | Risk register v4.2: evidence corrected to the TC-022 component tests. Residual of RISK-005 **kept at 3×1**, because the reduction rests on the verified re-alert and acknowledgement tests (TC-025, TC-007); the walkthrough was additional evidence. New open point 18; report v1.2. | Resolved |
 
 ## Time spent
-- Approx. real hours this sprint: 
+- Approx. real hours this sprint: recorded in the final report (hours table of the team).
 
 ## Lessons learned (2–4 sentences, for the final report)
 - Claiming a lower residual risk only after the control was verified kept the register honest; two risks (RISK-005, RISK-013) waited a whole sprint for the dashboard tests, and that showed exactly where verification was missing.
