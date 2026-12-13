@@ -12,6 +12,48 @@ MediTrace collects simulated vital signs (heart rate, blood pressure, SpO₂), v
 | Bahadır Duran | Backend & Security Developer |
 | Mert Eser | Frontend & Test Lead |
 
+## Release v1.0
+
+Current release: **`v1.0`** (13.12.2026) — release notes with verification results and known limitations: [`docs/release-notes-v1.0.md`](docs/release-notes-v1.0.md).
+
+- **18/18 Must requirements fully verified** in the CI-generated traceability matrix ([`docs/traceability.md`](docs/traceability.md)); the compliance report PDF is attached to the GitHub release and built by the `compliance` job on every pull request.
+- Risk file: 14 risks, after control 13 acceptable and 1 ALARP with justification ([`docs/risk/`](docs/risk/)).
+- Document index: [`docs/README.md`](docs/README.md).
+
+## Quick start
+
+Requirements: Docker Desktop (Compose), Node 22, Python 3.12.
+
+```powershell
+Copy-Item .env.example .env      # then replace every dummy value; never commit .env
+docker compose up -d             # PostgreSQL 16 + API on http://localhost:8000
+```
+
+Second terminal (dashboard on http://localhost:5173):
+
+```powershell
+cd frontend; npm ci; npm run dev
+```
+
+Third terminal, from the repository root (simulated devices):
+
+```powershell
+python simulator/simulator.py --patients 5 --password <DEMO_PASSWORD>
+```
+
+Log in on the dashboard as `nurse`, `doctor`, `admin` or `auditor` with the `DEMO_PASSWORD` of your `.env` (demo users exist only with `DEMO_USERS=1`). One-command Windows demo with a file database and the dummy keys: `powershell -ExecutionPolicy Bypass -File tools/demo/run_demo.ps1` (see [`docs/demo/demo-script.md`](docs/demo/demo-script.md)).
+
+Tests and compliance report (repository root, Python 3.12):
+
+```powershell
+pip install -r backend/requirements.txt -r tools/requirements.txt
+python -m pytest --junitxml=report.xml
+cd frontend; npm test -- --run --reporter=default --reporter=junit --outputFile.junit=vitest-report.xml; cd ..
+python -m tools.trace.trace --junit report.xml --vitest-junit frontend/vitest-report.xml --pdf compliance-report.pdf
+```
+
+> Development without Docker (in-memory database, see [`backend/README.md`](backend/README.md)) is for quick UI work only: it fails under parallel requests and must not be used for measurements.
+
 ## Repository layout
 | Folder | Content | Architecture ID |
 |---|---|---|
@@ -19,7 +61,8 @@ MediTrace collects simulated vital signs (heart rate, blood pressure, SpO₂), v
 | `frontend/` | React + TypeScript monitoring dashboard | ARC-008 |
 | `simulator/` | Vital-sign device simulator | ARC-001 |
 | `tests/` | Unit, integration and system tests (tagged `TC-xxx` / `REQ-xxx`) | — |
-| `docs/` | SDP, SRS, risk file, architecture, progress reports | — |
+| `docs/` | SDP, SRS, risk file, architecture, test plan and results, release notes, progress reports | — |
+| `tools/` | Compliance Reporter (`tools/trace`, ARC-009), load/soak/fault-injection tools (`tools/perf`), demo scripts (`tools/demo`) | ARC-009 |
 
 ## Working rules (IEC 62304 Clauses 8–9)
 - `main` is protected: changes arrive only through pull requests with at least one approval.
