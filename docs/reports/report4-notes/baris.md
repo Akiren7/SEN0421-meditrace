@@ -11,7 +11,7 @@ Sprint 4 (final), 30.11 – 13.12.2026. Issues PLN-21 (#33, this PR) and PLN-24 
 - **SRS v2.2:** clarifications only, no new requirement: REQ-011 (device readings not audited one by one — the open point of ADR-002 §4), REQ-016 criteria (5) records and (6) PDF content, §4 commands, §5.5 table incl. the open audit-volume decision (RSK-35).
 - **SDP v1.2:** R4 gate checklist and the six release criteria with status (§2.3), `compliance` as required status check (§6.3), tool-only SOUP rule (§6.6), release identification with GitHub release and PDF (§6.7), verification strategy (§8).
 - PR #37 (PLN-21), commits: see the PR.
-- **Release close-out (PLN-24, 13.12), PR `docs/release-v1.0`:** `docs/release-notes-v1.0.md` (verification summary, 13 known residual anomalies with evaluation, IEC 62304 §5.8 checklist), SDP v1.3 (final R4 gate and release-criteria status: criteria 1–5 met), SRS v2.3 (RSK-35 decision: unchanged for v1.0; TC-011 gap listed as a known limitation), README quick start and release section, `docs/README.md` index, `docs/traceability.md` regenerated from an all-green run. **ADR-002 §4** statement on rejected readings corrected in Bahadır's file, agreed with him on 13.12 (also named in his notes).
+- **Release close-out (PLN-24, 13.12), PR `docs/release-v1.0`:** `docs/release-notes-v1.0.md` (verification summary, 13 known residual anomalies with evaluation, IEC 62304 §5.8 checklist), SDP v1.3 (final R4 gate and release-criteria status: criteria 1–5 met), SRS v2.3 (RSK-35 decision: unchanged for v1.0; TC-011 gap listed as a known limitation), README quick start and release section, `docs/README.md` index, `docs/traceability.md` regenerated from an all-green run. TC-022 walkthrough not run (team decision 13.12: SRS REQ-022 asks for 5 Nurse-role users who do not know the dashboard; not available in time), recorded as known limitation 2 and in SDP §2.3. **ADR-002 §4** statement on rejected readings corrected in Bahadır's file, agreed with him on 13.12 (also named in his notes).
 - **Reviews (12.12):** evidence records, notes and code of PR #38, #39 and #40 read and tried together with this branch in a local merge.
 
 ## Problems encountered and how they were handled
@@ -32,7 +32,7 @@ Sprint 4 (final), 30.11 – 13.12.2026. Issues PLN-21 (#33, this PR) and PLN-24 
 | 13 | Risk register v4.0 adds RISK-014, but no requirement in the SRS referenced it. | The matrix would show RISK-014 as "no requirement linked" although its control is tested. | Review of PR #39 against the SRS. | RISK-014 linked to REQ-009 and REQ-011, as in the register. | Done |
 
 ## Time spent
-- Approx. real hours this sprint: <leave empty — filled at the close-out>
+- Approx. real hours this sprint: recorded in the final report (hours table of the team).
 
 ## Lessons learned (2–4 sentences, for the final report)
 - A traceability tool is only as honest as its inputs: two Must/Should requirements could never become OK because one comment tag was missing, and that showed up only when a test record was fed through the real pipeline.

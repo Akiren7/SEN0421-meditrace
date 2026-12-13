@@ -44,7 +44,7 @@
 | 15 | The backend stop returned exit code 3 on Windows. | Could look like a crash | Reading the restart result | Checked in the uvicorn source: after a graceful shutdown uvicorn re-raises the captured Ctrl+Break signal, and the Windows C runtime then ends the process with code 3. The process ended by itself in 0.33 s and all alarms came back, so the stop was graceful. | Resolved |
 
 ## Time spent
-- Approx. real hours this sprint: 
+- Approx. real hours this sprint: recorded in the final report (hours table of the team).
 
 ## Lessons learned (2–4 sentences, for the final report)
 - Claiming a lower residual risk only after the control was verified kept the register honest; two risks (RISK-005, RISK-013) waited a whole sprint for the dashboard tests, and that showed exactly where verification was missing.

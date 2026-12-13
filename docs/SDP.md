@@ -90,7 +90,7 @@ Gate items of Sprint 4 (issues PLN-17 – PLN-24, created 12.12.2026; tag `v0.3`
 | --- | --- | --- | --- |
 | [x] TC-018 ingestion latency, TC-004 server-side alarm latency, TC-020 full benchmark | Bahadır (PLN-17) | Done, all PASS (PR #38) | `docs/test/results/TC-018-*.md`, `TC-004-server-*.md`, `TC-020-*.md` |
 | [x] TC-019 fault injection (1 h, 10 % malformed), TC-024 soak 8 h + restart | Ege (PLN-18) | Done, both PASS (PR #39, #41) | `docs/test/results/TC-019-*.md`, `TC-024-*.md` |
-| [ ] TC-022 walkthrough, TC-023 / TC-014 laptop chart test, TC-004 browser side, demo video | Mert (PLN-19) | TC-004 browser PASS, TC-014 PASS, **TC-023 FAIL** (known limitation), TC-022 sessions and demo video still open (PR #40) | `docs/test/results/TC-004-browser-*.md`, `TC-014-*.md`, `TC-023-*.md` |
+| [ ] TC-022 walkthrough, TC-023 / TC-014 laptop chart test, TC-004 browser side, demo video | Mert (PLN-19) | TC-004 browser PASS, TC-014 PASS, **TC-023 FAIL** (known limitation); **TC-022 walkthrough not run** (team decision 13.12.2026, known limitation); demo video recorded after the merges (Barış) (PR #40) | `docs/test/results/TC-004-browser-*.md`, `TC-014-*.md`, `TC-023-*.md` |
 | [x] Residual risk evaluation RISK-001 – RISK-014, risk management report | Ege (PLN-20) | Done: register v4.1, report v1.1 (PR #39, #41) | `docs/risk/` |
 | [x] Compliance report PDF and system-test records in the reporter | Barış (PLN-21) | Done (PR #37) | `tools/trace/pdf.py`, TC-016, artifact `compliance-report` |
 | [x] `compliance` as a required status check of `protect-main` | Barış (repository owner) | Set on 12.12.2026, confirmed through the GitHub API | ruleset `protect-main` |
@@ -109,7 +109,7 @@ Release criteria for `v1.0` (feature-freeze review §4). A criterion that is not
 | 5 | Compliance report PDF generated in CI (REQ-016 full scope) | **Met** | job `compliance`, artifact `compliance-report` |
 | 6 | Tag `v1.0` on a `main` commit with green CI (`tests`, `backend-postgres`, `frontend`, `compliance`) | After the merge of the close-out PR | tag `v1.0`, GitHub release |
 
-Should / Optional requirements not verified at the release (allowed by the priority rule of SRS §3, listed in the release notes): REQ-023 FAILING (TC-023), REQ-022 PARTIAL until the TC-022 record is merged, REQ-017 (Optional) not implemented.
+Should / Optional requirements not verified at the release (allowed by the priority rule of SRS §3, listed in the release notes): REQ-023 FAILING (TC-023), REQ-022 PARTIAL (TC-022 walkthrough not run, team decision 13.12.2026), REQ-017 (Optional) not implemented.
 
 ---
 

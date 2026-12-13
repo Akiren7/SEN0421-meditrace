@@ -62,7 +62,7 @@ Each item was evaluated by the team; none of them can lead to a missed alarm in 
 | # | Item | Effect | Why acceptable for v1.0 / what next |
 | - | ---- | ------ | ----------------------------------- |
 | 1 | **REQ-023 not met (TC-023 FAIL):** the 24 h chart opens in 1.8–2.3 s on a laptop instead of ≤ 2 s | Slower patient detail screen; values are correct (TC-014) | Should requirement; not alarm-related. Fix after the release: server-side downsampling or an aggregate endpoint (new feature, not allowed after the freeze) |
-| 2 | **REQ-022 partially verified:** acknowledgement in ≤ 2 clicks is covered by component tests; the TC-022 walkthrough with participants ⟨is recorded in `docs/test/results/TC-022-usability-walkthrough.md` / was not run before the release⟩ | Usability evidence limited | Should requirement; participants are team members, not clinical users |
+| 2 | **REQ-022 partially verified:** acknowledgement in ≤ 2 clicks is covered by component tests (3 Vitest tests) and the R3 end-to-end check on the real backend (2 clicks); the TC-022 walkthrough with 5 Nurse-role users was **not run** before the release (team decision, 13.12.2026: five participants who do not know the dashboard were not available in time) | No usability evidence with independent users | Should requirement; the click count itself is verified. Walkthrough with 5 users (ideally clinical) for a later version |
 | 3 | **REQ-017 trend alert (Optional) not implemented** | No trend alerts | Optional; descoped |
 | 4 | **In-memory development mode** shares one SQLite connection between threads: HTTP 500, false 422 and a crash under parallel requests (TC-018 record) | Development mode only | The product configuration (PostgreSQL, `docker compose`) is not affected; never use the in-memory mode for measurements or demos with parallel load (`backend/README.md`) |
 | 5 | **Malformed requests leave no record:** invalid JSON, missing field or wrong type gets 422 and is neither stored nor logged; only out-of-range readings and unpaired devices create hazard events | A faulty device is not visible in the hazard log | A device that sends only malformed data raises the data-loss alarm after 10 s (REQ-003) |
@@ -107,7 +107,7 @@ docker compose exec api python -m app.audit.verify                       # print
 docker compose exec api python -m app.audit.verify --anchor <id>:<entry_hash>
 ```
 
-v1.0 has no persistent installation. Anchor of the database used for the demo video: ⟨`<id>:<entry_hash>`⟩.
+v1.0 has no persistent installation, so no anchor is part of this release document. The anchor is taken at every installation with the commands above and written down outside the database (operations note or ticket); for a later release it is copied into its release notes.
 
 ## 7. Release checklist (IEC 62304 §5.8)
 
